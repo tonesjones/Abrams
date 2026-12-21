@@ -1,5 +1,69 @@
 # Checkpoint — Sully Abrams
 
+## 2026-12-21: face and neck repaired at the source
+
+Current build: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
+**Confirmed in game by the user (2026-12-21):** the model, animations, third-person camera
+and hit registration on an enemy Abrams all work. This is the build to keep and the
+rollback point for later changes. VPK SHA256
+`9aa56a24e576d44d48858a139bd0a345031c0db2672f0a61d67aee00eded7cb7`.
+
+If a Deadlock patch breaks it, rebuild with `--game` (below) before changing anything else.
+
+### Hitboxes
+
+The donor compile leaves `m_hitboxsets` empty. `build_skin.py` copies the stock sets (18
+bullet hitboxes and one `fx`) onto every body and face mesh, unmodified. They follow the
+stock bones, so the skin is exactly as easy to hit as normal Abrams. Never resize them.
+
+### Camera anchors
+
+Deadlock's October 2026 update changed how `root_motion` attachments are stored, so
+models built from an older Abrams lose the third-person camera
+([deadlock-mod-manager issue 902](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/902)).
+`build_skin.py` converts them in every MDAT block and leaves an already current host
+alone. It also copies the 40 stock attachments onto the body and face meshes, which the
+donor compile had left empty. The older VPKs in this repo still have the camera and hitbox bugs.
+
+To diagnose, launch with `-condebug` and search `console.log` for `Camera Pivot` or
+`VMDL Camera Pose Success`.
+
+### Mesh repairs
+
+The face problem was never the sculpt. Three data defects caused it:
+
+| Defect | Evidence | Fix |
+|---|---|---|
+| `sully.glb` has corrupt vertex normals on the mouth, cheeks and armpits | Black smears vanish when normals are recomputed; 181 packed normals faced backwards | Rebuild all tangent frames |
+| Eye material used `Image_2.png`, a solid white specular mask | The GLB assigns `Image_0.png` to the eyes; the old compiled eye texture is pure white | Eyes share the body material |
+| `build_fullbody.py` scales head and torso differently | 183 neck triangles inside out | Blend the offset over 469 neck points |
+
+Everything else comes from the accepted baseline: UVs, topology, skin weights,
+overall bounds, stock skeleton, animations and camera. The head is not reshaped.
+
+Rebuild without Windows, Blender or the CSDK:
+
+```
+pip install numpy scipy keyvalues3 meshoptimizer
+python tools/SpliceHost/repair_mesh.py
+python tools/build_skin.py
+```
+
+The host is the stock Abrams saved in September 2026. If a later patch changed
+Abrams, rebuild from the installed game. This only reads game files and needs
+only `keyvalues3`:
+
+```
+python tools/build_skin.py --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
+```
+
+Known leftovers: 22 small inside-out triangles, seen as dark specks near the
+shoulder in melee and slide poses. No facial animation.
+
+The source mesh is "Sully" by Disneyfanatic on Sketchfab, CC-BY-4.0. Credit the
+author in anything shared. The licence covers the author's work, not the
+character, which belongs to Disney/Pixar.
+
 ## 2026-09-05: full-body rebuild
 
 Latest revision: `release/fullbody/pak69_sulley_head_donor_v3_dir.vpk` (unapproved).
