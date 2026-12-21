@@ -1,5 +1,44 @@
 # Checkpoint — Sully Abrams
 
+## 2026-12-21: face and neck repaired at the source
+
+Current candidate: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
+Checked offline only. **Not yet seen in Deadlock.**
+
+The face problem was never the sculpt. Three data defects caused it:
+
+| Defect | Evidence | Fix |
+|---|---|---|
+| `sully.glb` has corrupt vertex normals on the mouth, cheeks and armpits | Black smears vanish when normals are recomputed; 181 packed normals faced backwards | Rebuild all tangent frames |
+| Eye material used `Image_2.png`, a solid white specular mask | The GLB assigns `Image_0.png` to the eyes; the old compiled eye texture is pure white | Eyes share the body material |
+| `build_fullbody.py` scales head and torso differently | 183 neck triangles inside out | Blend the offset over 469 neck points |
+
+Everything else comes from the accepted baseline: UVs, topology, skin weights,
+overall bounds, stock skeleton, animations and camera. The head is not reshaped.
+
+Rebuild without Windows, Blender or the CSDK:
+
+```
+pip install numpy scipy keyvalues3 meshoptimizer
+python tools/SpliceHost/repair_mesh.py
+python tools/build_skin.py
+```
+
+The host is the stock Abrams saved in September 2026. If a later patch changed
+Abrams, rebuild from the installed game. This only reads game files and needs
+only `keyvalues3`:
+
+```
+python tools/build_skin.py --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
+```
+
+Known leftovers: 22 small inside-out triangles, seen as dark specks near the
+shoulder in melee and slide poses. No facial animation.
+
+The source mesh is "Sully" by Disneyfanatic on Sketchfab, CC-BY-4.0. Credit the
+author in anything shared. The licence covers the author's work, not the
+character, which belongs to Disney/Pixar.
+
 ## 2026-09-05: full-body rebuild
 
 Latest revision: `release/fullbody/pak69_sulley_head_donor_v3_dir.vpk` (unapproved).
