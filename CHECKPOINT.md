@@ -3,7 +3,22 @@
 ## 2026-12-21: face and neck repaired at the source
 
 Current candidate: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
-Checked offline only. **Not yet seen in Deadlock.**
+In game (first package, 2026-12-21): the model showed up and ran, but the camera stayed
+in place. The package below adds the camera fix and has not been tested in game.
+
+### Camera anchors
+
+Deadlock's October 2026 update changed how `root_motion` attachments are stored, so
+models built from an older Abrams lose the third-person camera
+([deadlock-mod-manager issue 902](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/902)).
+`build_skin.py` converts them in every MDAT block and leaves an already current host
+alone. It also copies the 40 stock attachments onto the body and face meshes, which the
+donor compile had left empty. The older VPKs in this repo still have the camera bug.
+
+To diagnose, launch with `-condebug` and search `console.log` for `Camera Pivot` or
+`VMDL Camera Pose Success`.
+
+### Mesh repairs
 
 The face problem was never the sculpt. Three data defects caused it:
 

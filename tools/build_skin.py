@@ -132,6 +132,42 @@ def block_value(blocks, typ):
     return kv3_read_block(next(b.data for b in blocks if b.typ == typ)).value
 
 
+def rotate(a, b):
+    """Quaternion product a * b, stored x, y, z, w."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+
+
+def update_root_attachments(attachments, root):
+    """Move root_motion attachments to the layout Deadlock reads since October 2026.
+
+    Older models store them in the rotated root_motion bone space. The game now
+    expects them unrotated, and without that the third-person camera never
+    follows the hero. See deadlock-mod-manager issue 902.
+    """
+    inverse = [-root[0], -root[1], -root[2], root[3]]
+    pivot = next(a["value"] for a in attachments if a["key"] == "standing_pivot")
+    q = [float(v) for v in pivot["m_vInfluenceRotations"][0]]
+    if abs(q[3]) > .999:
+        return 0  # already in the new layout
+    if abs(sum(a * b for a, b in zip(q, inverse))) < .999:
+        raise SystemExit(f"unrecognised standing_pivot rotation {q}")
+    count = 0
+    for attachment in attachments:
+        value = attachment["value"]
+        for i, bone in enumerate(value["m_influenceNames"]):
+            if bone != "root_motion":
+                continue
+            rotation = [float(v) for v in value["m_vInfluenceRotations"][i]]
+            offset = [float(v) for v in value["m_vInfluenceOffsets"][i]]
+            value["m_vInfluenceRotations"][i] = rotate(root, rotation)
+            value["m_vInfluenceOffsets"][i] = rotate(rotate(root, offset + [0.0]), inverse)[:3]
+            count += 1
+    return count
+
+
 def splice(host_path, out_path):
     _, version, host = read_resource(host_path)
     _, _, donor = read_resource(DONOR)
@@ -143,6 +179,18 @@ def splice(host_path, out_path):
         if rid != resource_id(name):
             raise SystemExit(f"unexpected resource id for {name}")
 
+    skeleton = data["m_modelSkeleton"]
+    root = [float(v) for v in skeleton["m_boneRotParent"][skeleton["m_boneName"].index("root_motion")]]
+    stock_attachments = {}
+    for mesh in ctrl["embedded_meshes"]:
+        index = mesh["m_nDataBlock"]
+        mdat = kv3_read_block(host[index].data).value
+        converted = update_root_attachments(mdat["m_attachments"], root)
+        if converted:
+            host[index] = Block(b"MDAT", kv3_write_block(mdat))
+        stock_attachments[mesh["m_Name"]] = mdat["m_attachments"]
+    print(f"camera anchors: {converted} converted per mesh" if converted else "camera anchors: already current")
+
     base = len(host)
     host += [b for b in donor if b.typ != b"CTRL"]
     layouts, remaps = {}, {}
@@ -151,6 +199,10 @@ def splice(host_path, out_path):
         layout["m_nDataBlock"] += base
         for buffer in layout["m_vertexBuffers"] + layout["m_indexBuffers"] + layout["m_toolsBuffers"]:
             buffer["m_nBlockIndex"] += base
+        # The compiled donor has no attachments; stock carries them on every mesh.
+        mdat = kv3_read_block(host[layout["m_nDataBlock"]].data).value
+        mdat["m_attachments"] = stock_attachments["abrams_model" if name == "body" else "abrams_face_model"]
+        host[layout["m_nDataBlock"]] = Block(b"MDAT", kv3_write_block(mdat))
         missing = [b for b in entry["bones"] if norm_bone(b) not in bones]
         if missing:
             raise SystemExit(f"this Abrams no longer has bones {missing}; the skin must be refitted")
@@ -179,7 +231,7 @@ def splice(host_path, out_path):
 
     _, _, check = read_resource(out_path)
     changed = {a.typ for a, b in zip(original, check) if a.data != b.data}
-    if changed != set(rewritten):
+    if changed - {b"MDAT"} != set(rewritten):
         raise SystemExit(f"unexpected block changes: {changed}")
     return recipe["material"]
 
