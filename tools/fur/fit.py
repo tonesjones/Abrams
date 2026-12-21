@@ -16,7 +16,7 @@ TJ={n:np.array([g[1,3],-g[0,3],g[2,3]])*.0254 for n,g in zip(TN,G)}
 sj=lambda n:BH[IX[n]]
 unit=lambda v:v/np.linalg.norm(v)
 P=dict(girth=1.10,zs=[-.02,.10,.196,.443,.753,.90,1.152,1.438,1.70,1.937,2.6],zd=[.0,.12,.24,.66,1.16,1.33,1.62,1.92,2.14,2.36,3.05],
-       ys=[0,.196,.7,1.152,1.438,1.9,2.6],yo=[.12,.13,.08,.10,.20,.36,.36],lid=52.)
+       ys=[0,.196,.7,1.152,1.438,1.9,2.6],yo=[.12,.13,.10,.12,.15,.18,.18],lid=58.)
 def trunk(X):
     g=P['girth'];return np.stack([X[:,0]*g,X[:,1]*g+np.interp(X[:,2],P['ys'],P['yo']),np.interp(X[:,2],P['zs'],P['zd'])],1)
 def frame(a,b,across):
@@ -25,7 +25,17 @@ def seg(sa,sb,da,db,sac,dac,girth,maxax=9):
     """affine: src segment -> dst segment; axial scale matches lengths, girth fixed"""
     Fs=frame(sa,sb,sac);Fd=frame(da,db,dac);ax=min(np.linalg.norm(db-da)/np.linalg.norm(sb-sa),maxax);A=Fd@np.diag([ax,girth,girth])@Fs.T;return A,da-A@sa
 HEAD=1.12
-hs=sj('head neck upper');hd=trunk(hs[None])[0]+np.array([0,.0,.03])
+# stand upright: straighten the source's hunched upper spine and neck (degrees back)
+UPPER,NECK=24.,17.
+def rotx(deg,c):
+    a=np.radians(-deg);R=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);return R,c-R@c
+_u=rotx(UPPER,sj('spine upper'));_n=rotx(NECK,sj('head neck lower'));_n=(_u[0]@_n[0],_u[0]@_n[1]+_u[1])
+POSTURE={'spine upper':_u,'head neck lower':_n,'arm left shoulder 1':_u,'arm right shoulder 1':_u}
+def upright(V,W,Bi):
+    o=V.copy()
+    for n,(R,t) in POSTURE.items():o+=(W*(Bi==IX[n])).sum(1)[:,None]*(V@R.T+t-V)
+    return o
+hs=sj('head neck upper');hd=trunk((_n[0]@hs+_n[1])[None])[0]
 X={};T={}   # src bone -> affine or 'trunk'; src bone -> target bone(s)
 Y=np.array([0,1.,0])
 for side,q,m in(('left','L',1),('right','R',-1)):
@@ -61,14 +71,15 @@ def lids(V,W,Bi):
     V=V.copy()
     for side in('left','right'):
         c=sj(f'head eyeball {side}')
-        for part,ang in(('upper',P['lid']),('lower',-40.)):
+        for part,ang in(('upper',P['lid']),('lower',-32.)):
             ids=[IX[n] for n in BN if n.startswith(f'head eyelid {part} {side}')];w=(W*np.isin(Bi,ids)).sum(1)
             a=np.radians(-ang);R=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);V+=w[:,None]*((V-c)@R.T+c-V)
     return V
 # open smile, posed with the rig's own mouth bones: jaw angle, then (out, back, up) moves in source metres
-JAW=11.
-SMILE={'head lip corner upper':(.052,.030,.046),'head lip upper':(.024,.010,.020),'head lip lower':(.026,.012,.016),'head mouth 2':(.036,.018,.040),
-       'head mouth 3':(.016,.002,.026),'head mouth 1':(.012,.0,.016),'head cheek 2':(.018,-.006,.028),'head cheek 1':(.008,-.004,.018),'head cheek 3':(.014,.0,.012)}
+JAW=6.5
+SMILE={'head lip corner upper':(.058,.034,.060),'head lip upper':(.026,.010,.026),'head lip lower':(.032,.014,.026),'head mouth 2':(.040,.018,.052),
+       'head mouth 3':(.018,.0,.034),'head mouth 1':(.012,.0,.018),'head cheek 2':(.020,-.012,.036),'head cheek 1':(.010,-.008,.024),'head cheek 3':(.016,.0,.018),
+       'head eyebrow 1':(.0,.004,.040),'head eyebrow 2':(.004,.004,.034),'head eyebrow 3':(.006,.0,.016),'head eyebrow fold':(.0,.004,.026)}
 def smile_deltas():
     """Per-bone (rotation, translation) with children following their parents."""
     out={}
@@ -79,6 +90,7 @@ def smile_deltas():
         for side,m in(('left',1),('right',-1)):
             k=n.replace(' '+side,'')
             if ' '+side in n and k in SMILE:t=np.array(SMILE[k])*[m,1,1]
+        if n=='head eyebrow middle':t=np.array([0,.004,.036])
         out[b]=(up[0]@R,up[0]@t+up[1]);return out[b]
     for b in range(len(BN)):delta(b)
     return out
@@ -93,7 +105,7 @@ def smile(V,W,Bi):
 def fit(i):
     V,W,Bi=D[f'm{i}P'],D[f'm{i}W'].copy(),D[f'm{i}B'];W/=W.sum(1,keepdims=True);N=D[f'm{i}N']
     def pos(V):
-        V=smile(lids(V,W,Bi),W,Bi);tr=trunk(V);o=np.zeros_like(V)
+        V=smile(lids(V,W,Bi),W,Bi);tr=trunk(upright(V,W,Bi));o=np.zeros_like(V)
         for b in np.unique(Bi[W>0]):
             w=(W*(Bi==b)).sum(1)[:,None];x=X.get(BN[b]);o+=w*(tr if x is None else V@x[0].T+x[1])
         return o
@@ -101,6 +113,18 @@ def fit(i):
     # transform normals through the local deformation (inverse transpose of a numeric Jacobian)
     J=np.stack([(pos(V+np.eye(3)[k]*e)-Q)/e for k in range(3)],2);n=np.einsum('vij,vj->vi',np.linalg.inv(J).transpose(0,2,1),N);n/=np.linalg.norm(n,axis=1,keepdims=True)
     tb=np.array([TN.index(T[x]) if x in T else -1 for x in BN]);TB=tb[Bi];assert (TB[W>1e-6]>=0).all(),{BN[b] for b in Bi[(W>1e-6)&(TB<0)]}
+    # spine: Abrams' joints sit higher than this torso's own, so weight it by height
+    ZB=[1.55,1.77,1.97,2.18,2.38];SB=[TN.index(x) for x in('pelvis','spine_0','spine_1','spine_2','spine_3')];sp=np.isin(TB,SB)
+    hat=np.stack([np.interp(Q[:,2],ZB,np.eye(5)[k]) for k in range(5)],1)
+    for v in np.nonzero((W*sp).sum(1)>1e-6)[0]:
+        a={};t=0
+        for b,w in zip(TB[v],W[v]):
+            if w>0:
+                if b in SB:t+=w
+                else:a[b]=a.get(b,0)+w
+        for b,h in zip(SB,hat[v]):
+            if h>0:a[b]=a.get(b,0)+t*h
+        r=sorted(a.items(),key=lambda z:-z[1])[:4];TB[v]=[z[0] for z in r]+[0]*(4-len(r));W[v]=[z[1] for z in r]+[0]*(4-len(r));W[v]/=W[v].sum()
     # knees: the visible knee sits lower than the joint, so split thigh/calf by height
     for q in'LR':
         up,lo=TN.index('leg_upper_'+q),TN.index('leg_lower_'+q);leg=np.isin(TB,(up,lo));s=np.clip((Q[:,2]-.70)/(.98-.70),0,1);s=s*s*(3-2*s)

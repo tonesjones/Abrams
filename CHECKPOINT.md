@@ -17,6 +17,9 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - The source normal map has the opposite green direction to Deadlock's, so it is flipped.
 - 142k triangles up close (stock body and face: about 93k), dropping to 88k, 60k and 44k
   with distance.
+- The source stands hunched, so `UPPER` and `NECK` in `fit.py` straighten its spine, and the
+  torso is weighted by height to Abrams' own spine joints. He still leans in the melee and
+  charge clips because stock Abrams does.
 - The mouth is a fixed open smile, posed with the model's own jaw, lip and cheek bones
   (`JAW` and `SMILE` in `fit.py`). The bare lips are darkened to match the fur.
 - Hitboxes and camera anchors come from stock through `build_skin.py`, as before.

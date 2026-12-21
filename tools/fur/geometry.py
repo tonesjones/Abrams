@@ -30,14 +30,13 @@ def groom(fr):
     ax=np.cross(d,e);c=(d*e).sum(1);v=P-root[:,None];kx=ax[:,None];P2=root[:,None]+v*c[:,None,None]+np.cross(np.broadcast_to(kx,v.shape),v)+kx*(v*kx).sum(2,keepdims=True)/(1+c).clip(.15)[:,None,None]
     # shoulder tufts: shorter, and drooping instead of standing out sideways
     q=(P2-root[:,None]);r=np.linalg.norm(q,axis=2)/L;top=sh*np.clip((n[:,2]-.15)/.5,0,1)
-    q*=(1-.38*top)[:,None,None];q[:,:,2]-=(.42*top*L[:,0])[:,None]*r**2;P2=root[:,None]+q
+    q*=((1-.38*top)*(1-.28*sh))[:,None,None];q[:,:,2]-=(.42*top*L[:,0])[:,None]*r**2;P2=root[:,None]+q
     # keep every tuft on the outside of the skin
     X=P2.reshape(-1,3);v=np.tile([.0,.0,.42,.46,.4,.44,.84,1,.88],len(P2));dd,j=tr.query(X,k=4);nn=sk['N'][j].mean(1);nn/=np.linalg.norm(nn,axis=1,keepdims=True)
     h=((X-sk['P'][j].mean(1))*nn).sum(1);want=.004+.016*v;push=np.where((h>-.12)&(dd[:,0]<.14),np.maximum(want-h,0),0)*(v>0);X=X+nn*push[:,None]
     fr['P']=X;dd,j=tr.query(fr['P'],k=4);N2=sk['N'][j].mean(1);N2=.85*N2+.15*np.repeat(e,9,0);fr['N']=N2/np.linalg.norm(N2,axis=1,keepdims=True)
     F=fr['F'].reshape(-1,7,3);A=fr['P'];fn=np.cross(A[F[:,:,1]]-A[F[:,:,0]],A[F[:,:,2]]-A[F[:,:,0]]);bad=np.einsum('ctk,ck->c',fn,n)<0;F[bad]=F[bad][:,:,::-1];fn=fn.sum(1);fn[bad]*=-1;fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-9
     f9=np.repeat(fn,9,0);N3=fr['N'];low=(N3*f9).sum(1,keepdims=True);N3=N3+f9*np.maximum(.25-low,0)*1.1;fr['N']=N3/np.linalg.norm(N3,axis=1,keepdims=True);fr['F']=F.reshape(-1,3)
-    # weights under the root so tufts move with the skin they grow from
     return fr
 PART=[]
 def main(gain=True):
