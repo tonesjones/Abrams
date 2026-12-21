@@ -68,7 +68,7 @@ def main():
     for f in('skin','detail','fur'):color('sully_fur_'+f,f't_{f}.png')
     normal('sully_fur_skin_n',str(OUT/'source/body_base_nrm.png'),.86)
     assets[DIR+'sully_fur_flat_n.vtex_c']=tpl(OLD,'eyes_vmat_g_tnormalroughness_d62ad136.vtex_c');assets[DIR+'sully_fur_ao.vtex_c']=tpl(A,'body_vmat_g_tambientocclusion_77e119ed.vtex_c')
-    vmat('sully_fur_skin','sully_fur_skin','sully_fur_skin_n',.86);vmat('sully_fur_detail','sully_fur_detail','sully_fur_flat_n',.8);vmat('sully_fur_fur','sully_fur_fur','sully_fur_flat_n',.8,True)
+    vmat('sully_fur_skin','sully_fur_skin','sully_fur_skin_n',.86);vmat('sully_fur_detail','sully_fur_detail','sully_fur_flat_n',.8);vmat('sully_fur_fur','sully_fur_fur','sully_fur_flat_n',.8)
     stock=read_resource(B.STOCK)[2];sk=B.block_value(stock,b'DATA')['m_modelSkeleton'];base=read_resource(R.BASELINE);bc=next(m for m in B.block_value(base[2],b'CTRL')['embedded_meshes'] if m['m_Name']=='abrams_model');bm=kv3_read_block(base[2][bc['m_nDataBlock']].data).value
     known={str(b['m_boneName']):b for m in B.block_value(stock,b'CTRL')['embedded_meshes'][:4] for b in kv3_read_block(stock[m['m_nDataBlock']].data).value['m_skeleton']['m_bones']}
     fv=read_resource(R.BASELINE)[2][bc['m_vertexBuffers'][0]['m_nBlockIndex']].data[0]
@@ -88,7 +88,10 @@ def main():
         used=sorted({int(x) for _,m in parts for x in np.unique(m[2][m[3]>0])});local=np.zeros(len(names),int);local[used]=range(len(used));assert len(used)<256
         ctrl=copy.deepcopy(bc);ctrl['m_Name']=name;md=copy.deepcopy(bm);o=md['m_sceneObjects'][0];call=o['m_drawCalls'][0];o['m_drawCalls']=[];vbs,ibs=[],[];allP=[];allB=[]
         for k,(mat,m) in enumerate(parts):
-            p,v,den=pack(*m,local);f=m[5];assert len(p)<65536;c=copy.deepcopy(call);c['m_flUvDensity']=den;c['m_nVertexCount']=len(p);c['m_nIndexCount']=f.size;c['m_indexBuffer']['m_hBuffer']=k;c['m_vertexBuffers'][0]['m_hBuffer']=k;c['m_material'].value=DIR+mat+'.vmat';o['m_drawCalls'].append(c)
+            p,v,den=pack(*m,local);f=m[5]
+            # tufts get a second, reversed side sharing the same outward normals, so undersides stay lit
+            if mat.endswith('_fur'):f=np.concatenate([f,f[:,::-1]])
+            assert len(p)<65536;c=copy.deepcopy(call);c['m_flUvDensity']=den;c['m_nVertexCount']=len(p);c['m_nIndexCount']=f.size;c['m_indexBuffer']['m_hBuffer']=k;c['m_vertexBuffers'][0]['m_hBuffer']=k;c['m_material'].value=DIR+mat+'.vmat';o['m_drawCalls'].append(c)
             x=copy.deepcopy(ctrl['m_vertexBuffers'][0]);x['m_nElementCount']=len(p);e=R.encode_vertices(v,fv);x['m_nBlockIndex']=add(b'MVTX',e);assert (R.decode_vertices(out,x)==v).all();vbs.append(x)
             y=copy.deepcopy(ctrl['m_indexBuffers'][0]);y['m_nElementCount']=f.size;y['m_nBlockIndex']=add(b'MIDX',enc_index(f));g=R.decode_indices(out,y).reshape(-1,3);canon=lambda t:np.sort([tuple(np.roll(r,-r.argmin())) for r in t[:200]],0);assert (canon(g)==canon(f)).all();ibs.append(y);allP.append(p);allB.append((m[2],m[3]))
             print(f'  {name:9} {mat:17} v {len(p):6} t {len(f):6} uvd {den:.0f}')

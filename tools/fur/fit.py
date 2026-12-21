@@ -77,7 +77,7 @@ def lids(V,W,Bi):
     return V
 # open smile, posed with the rig's own mouth bones: jaw angle, then (out, back, up) moves in source metres
 JAW=6.5
-SMILE={'head lip corner upper':(.058,.034,.060),'head lip upper':(.026,.010,.026),'head lip lower':(.032,.014,.026),'head mouth 2':(.040,.018,.052),
+SMILE={'head lip corner upper':(.058,.034,.060),'head lip upper':(.026,.010,.026),'head lip lower':(.030,.012,.020),'head mouth 2':(.040,.018,.052),
        'head mouth 3':(.018,.0,.034),'head mouth 1':(.012,.0,.018),'head cheek 2':(.020,-.012,.036),'head cheek 1':(.010,-.008,.024),'head cheek 3':(.016,.0,.018),
        'head eyebrow 1':(.0,.004,.040),'head eyebrow 2':(.004,.004,.034),'head eyebrow 3':(.006,.0,.016),'head eyebrow fold':(.0,.004,.026)}
 def smile_deltas():
@@ -90,6 +90,8 @@ def smile_deltas():
         for side,m in(('left',1),('right',-1)):
             k=n.replace(' '+side,'')
             if ' '+side in n and k in SMILE:t=np.array(SMILE[k])*[m,1,1]
+        if n=='head lip lower middle':t=np.array([0,.0,.004])
+        if n=='head lip upper middle':t=np.array([0,.0,.012])
         if n=='head eyebrow middle':t=np.array([0,.004,.036])
         out[b]=(up[0]@R,up[0]@t+up[1]);return out[b]
     for b in range(len(BN)):delta(b)

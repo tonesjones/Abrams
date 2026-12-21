@@ -11,12 +11,17 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
   textures are in `model_work/fur/`, so don't make this repo public with them in it.
 - The model has its own skeleton. `tools/fur/fit.py` lowers the T-pose arms onto Abrams'
   bind pose, maps its bones to his, and opens the eyes with the rig's eyelid bones.
-- Fur strips are cut into opaque tufts (7 triangles each) because we could not confirm where
-  Deadlock's `pbr.vfx` stores opacity for alpha-tested hair. The fur material sets
-  `F_RENDER_BACKFACES`.
+- Fur strips are cut into opaque tufts because we could not confirm where Deadlock's
+  `pbr.vfx` stores opacity for alpha-tested hair. Each tuft also has a reversed copy of its
+  triangles that shares the same outward normals. Without it, tufts seen from behind shade
+  black ("black hairs"), and Cycles previews still show that. Judge fur with a renderer that
+  culls back faces and uses the vertex normals as given.
+- `groom` in `geometry.py` lines neighbouring tufts up, sweeps them along the lip line, keeps
+  them within about 6 cm of the skin, and gives them the weights of the skin underneath.
+  `smooth_lips` refines and rounds the lips.
 - The source normal map has the opposite green direction to Deadlock's, so it is flipped.
-- 142k triangles up close (stock body and face: about 93k), dropping to 88k, 60k and 44k
-  with distance.
+- About 264k triangles up close, 155k, 100k and 67k with distance. Fur is counted twice for
+  its reversed side, and only one side of each tuft is ever drawn. Stock body and face: 93k.
 - The source stands hunched, so `UPPER` and `NECK` in `fit.py` straighten its spine, and the
   torso is weighted by height to Abrams' own spine joints. He still leans in the melee and
   charge clips because stock Abrams does.
