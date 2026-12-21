@@ -1,5 +1,31 @@
 # Checkpoint — Sully Abrams
 
+## 2026-12-21: fur version from the user's KH3 model
+
+`release/fur/Sully_Abrams_Fur.zip` is checked offline only and **not yet tested in game**.
+The confirmed smooth build in `release/repaired/` is unchanged and is the rollback.
+
+- Source: an FBX the user downloaded from Sketchfab ("Sulley Monsters Inc (KH3)" by
+  guinavarro.al). The page says CC-BY, but its description says the model comes from the
+  game, so treat it as personal use only. The source stays out of git. The derived meshes and
+  textures are in `model_work/fur/`, so don't make this repo public with them in it.
+- The model has its own skeleton. `tools/fur/fit.py` lowers the T-pose arms onto Abrams'
+  bind pose, maps its bones to his, and opens the eyes with the rig's eyelid bones.
+- Fur strips are cut into opaque tufts (7 triangles each) because we could not confirm where
+  Deadlock's `pbr.vfx` stores opacity for alpha-tested hair. The fur material sets
+  `F_RENDER_BACKFACES`.
+- The source normal map has the opposite green direction to Deadlock's, so it is flipped.
+- 142k triangles up close (stock body and face: about 93k), dropping to 88k, 60k and 44k
+  with distance.
+- Hitboxes and camera anchors come from stock through `build_skin.py`, as before.
+
+Rebuild from the saved donor: `python tools/build_skin.py --skin fur`, plus `--game` after a
+patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py` and `compile.py`
+in `tools/fur/`, then `build_skin.py`.
+
+Check in game: crosshair clearance (5 to 15 cm wider per side at the head and shoulders),
+fur color under Deadlock lighting, frame rate, and the look at a distance.
+
 ## 2026-12-21: face and neck repaired at the source
 
 Current build: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).

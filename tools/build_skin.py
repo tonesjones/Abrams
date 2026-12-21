@@ -1,8 +1,9 @@
-"""Build the Sully Abrams addon VPK from the repaired donor and stock Abrams.
+"""Build a Sully Abrams addon VPK from a prepared donor and stock Abrams.
 
     pip install keyvalues3
     python tools/build_skin.py
-    python tools/build_skin.py --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
+    python tools/build_skin.py --skin fur
+    python tools/build_skin.py --skin fur --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
 
 Without --game the stock model saved in this repo (September 2026) is the host.
 With --game the host is read from the installed game, so animations, hitboxes
@@ -24,9 +25,14 @@ from splice import BODY_HOST_NAMES, FACE_HOST_NAMES, apply_donor_layout, norm_bo
 
 MODEL = "models/heroes_wip/abrams/abrams.vmdl_c"
 STOCK = ROOT / "model_work/fullbody/stock" / MODEL
-DONOR = ROOT / "model_work/repaired/sulley_donor.vmdl_c"
 COMPILED_ASSETS = ROOT / "release/fullbody/pak69_sulley_head_donor_v3_dir.vpk"
-RELEASE = ROOT / "release/repaired"
+# skin: donor meshes, package holding its materials and textures, output folder, zip name
+SKINS = {
+    "smooth": (ROOT / "model_work/repaired/sulley_donor.vmdl_c", COMPILED_ASSETS,
+               ROOT / "release/repaired", "Sully_Abrams.zip"),
+    "fur": (ROOT / "model_work/fur/donor.vmdl_c", ROOT / "model_work/fur/assets.vpk",
+            ROOT / "release/fur", "Sully_Abrams_Fur.zip"),
+}
 VPK_NAME = "pak69_dir.vpk"
 RESOURCE_ID_SEED = 0xEDABCDEF
 
@@ -168,9 +174,9 @@ def update_root_attachments(attachments, root):
     return count
 
 
-def splice(host_path, out_path):
+def splice(host_path, donor_path, out_path):
     _, version, host = read_resource(host_path)
-    _, _, donor = read_resource(DONOR)
+    _, _, donor = read_resource(donor_path)
     original = list(host)
     ctrl, data, recipe = block_value(host, b"CTRL"), block_value(host, b"DATA"), block_value(donor, b"CTRL")
     bones = {norm_bone(n): i for i, n in enumerate(data["m_modelSkeleton"]["m_boneName"])}
@@ -193,7 +199,7 @@ def splice(host_path, out_path):
 
     base = len(host)
     host += [b for b in donor if b.typ != b"CTRL"]
-    layouts, remaps = {}, {}
+    layouts, remaps, kind_of = {}, {}, {}
     for entry in recipe["meshes"]:
         layout, name = copy.deepcopy(entry["mesh"]), entry["mesh"]["m_Name"]
         layout["m_nDataBlock"] += base
@@ -202,7 +208,9 @@ def splice(host_path, out_path):
         # The compiled donor has no attachments or hitboxes; stock carries both on
         # every mesh. Without hitboxes, shots pass straight through the hero.
         mdat = kv3_read_block(host[layout["m_nDataBlock"]].data).value
-        mdat.update(stock_rigging["abrams_model" if name == "body" else "abrams_face_model"])
+        hosts = entry.get("hosts") or sorted(BODY_HOST_NAMES if name == "body" else FACE_HOST_NAMES)
+        kind_of.update(dict.fromkeys(hosts, name))
+        mdat.update(stock_rigging[hosts[0]])
         host[layout["m_nDataBlock"]] = Block(b"MDAT", kv3_write_block(mdat))
         missing = [b for b in entry["bones"] if norm_bone(b) not in bones]
         if missing:
@@ -213,7 +221,7 @@ def splice(host_path, out_path):
     new_table, new_starts, replaced = [], [], []
     for mesh in sorted(ctrl["embedded_meshes"], key=lambda m: m["m_nMeshIndex"]):
         i, name = mesh["m_nMeshIndex"], mesh["m_Name"]
-        kind = "body" if name in BODY_HOST_NAMES else "face" if name in FACE_HOST_NAMES else None
+        kind = kind_of.get(name)
         if i != len(new_starts):
             raise SystemExit("mesh indices are not contiguous; this Abrams layout is new")
         new_starts.append(len(new_table))
@@ -224,7 +232,8 @@ def splice(host_path, out_path):
     if set(replaced) != BODY_HOST_NAMES | FACE_HOST_NAMES:
         raise SystemExit(f"stock mesh names changed; only found {replaced}")
     data["m_remappingTable"], data["m_remappingTableStarts"] = new_table, new_starts
-    refs.append((resource_id(recipe["material"]), recipe["material"]))
+    materials = recipe.get("materials") or [recipe["material"]]
+    refs += [(resource_id(m), m) for m in materials]
 
     rewritten = {b"CTRL": kv3_write_block(ctrl), b"DATA": kv3_write_block(data), b"RERL": pack_references(refs)}
     host = [Block(b.typ, rewritten[b.typ]) if b.typ in rewritten else b for b in host]
@@ -234,37 +243,43 @@ def splice(host_path, out_path):
     changed = {a.typ for a, b in zip(original, check) if a.data != b.data}
     if changed - {b"MDAT"} != set(rewritten):
         raise SystemExit(f"unexpected block changes: {changed}")
-    return recipe["material"]
+    return materials
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", type=Path, help="Deadlock install folder; uses its current Abrams as host")
+    parser.add_argument("--skin", choices=SKINS, default="smooth")
     args = parser.parse_args()
-    RELEASE.mkdir(parents=True, exist_ok=True)
+    donor, compiled, release, zip_name = SKINS[args.skin]
+    release.mkdir(parents=True, exist_ok=True)
     host = STOCK
     if args.game:
         pak = args.game / "game/citadel/pak01_dir.vpk"
-        host = RELEASE / "current_stock.vmdl_c"
+        host = release / "current_stock.vmdl_c"
         host.write_bytes(read_vpk(pak)[MODEL]())
     digest = hashlib.sha256(host.read_bytes()).hexdigest()
     saved = hashlib.sha256(STOCK.read_bytes()).hexdigest()
     print("host:", host, "(same as saved stock)" if digest == saved else "(DIFFERS from saved stock)")
 
-    spliced = RELEASE / "abrams.vmdl_c"
-    material = splice(host, spliced)
-    assets = read_vpk(COMPILED_ASSETS)
-    body = material.removesuffix(".vmat").rpartition("/")[2]
-    files = {n: load() for n, load in assets.items() if body in n or n.startswith("panorama/")}
+    spliced = release / "abrams.vmdl_c"
+    materials = splice(host, donor, spliced)
+    portraits = read_vpk(COMPILED_ASSETS)
+    files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}
+    if args.skin == "fur":
+        files.update({n: load() for n, load in read_vpk(compiled).items()})
+    else:
+        body = materials[0].removesuffix(".vmat").rpartition("/")[2]
+        files.update({n: load() for n, load in read_vpk(compiled).items() if body in n})
     files[MODEL] = spliced.read_bytes()
     spliced.unlink()
     if args.game:
         host.unlink()
-    vpk = RELEASE / VPK_NAME
+    vpk = release / VPK_NAME
     write_vpk(vpk, files)
     if {n: load() for n, load in read_vpk(vpk).items()} != files:
         raise SystemExit("VPK did not read back correctly")
-    with zipfile.ZipFile(RELEASE / "Sully_Abrams.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(release / zip_name, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(vpk, VPK_NAME)
     for name in sorted(files):
         print(f"  {len(files[name]):>9} {name}")

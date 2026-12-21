@@ -42,3 +42,5 @@ __pycache__/
 
 # Primitive-head Blender backups (~800 MB each)
 *.bak_pre_import
+model_work/fur/source/
+model_work/fur/work/
