@@ -2,10 +2,13 @@
 
 ## 2026-12-21: face and neck repaired at the source
 
-Current candidate: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
-In game (2026-12-21): the model, animations and camera work. Shots passed through an
-enemy Abrams because the body and face meshes had no hitboxes. The package below adds
-them and has not been tested in game.
+Current build: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
+**Confirmed in game by the user (2026-12-21):** the model, animations, third-person camera
+and hit registration on an enemy Abrams all work. This is the build to keep and the
+rollback point for later changes. VPK SHA256
+`9aa56a24e576d44d48858a139bd0a345031c0db2672f0a61d67aee00eded7cb7`.
+
+If a Deadlock patch breaks it, rebuild with `--game` (below) before changing anything else.
 
 ### Hitboxes
 

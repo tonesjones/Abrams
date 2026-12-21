@@ -4,7 +4,7 @@ Private engineering repo for a local *Deadlock* Abrams skin: teal fur, purple sp
 
 **This README is the method record.** If you are about to “try a new compile path” or patch AnimGraph2 strings into an Isolation B model, stop. That already failed. The working approach is **stock-host mesh splice**.
 
-**Current build (2026-12-21):** `release/repaired/Sully_Abrams.zip`, made by
+**Current build, confirmed in game (2026-12-21):** `release/repaired/Sully_Abrams.zip`, made by
 `tools/SpliceHost/repair_mesh.py` and `tools/build_skin.py`. See the first section of
 `CHECKPOINT.md`. The status table below describes the earlier builds.
 
