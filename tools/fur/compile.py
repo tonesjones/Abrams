@@ -102,5 +102,5 @@ def main():
     for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.1,3.2))):
         emit(f'body{i}',['abrams_model'+(f'_lod{i}' if i else '')],[('sully_fur_skin',mesh('skin'))]+[('sully_fur_fur',c) for c in chunks(furlod(fr,wd))])
     add(b'CTRL',kv3_write_block({'materials':[DIR+f'sully_fur_{x}.vmat' for x in('skin','detail','fur')],'meshes':meshes}))
-    OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);B.write_vpk(OUT/'assets.vpk',assets);print('donor',(OUT/'donor.vmdl_c').stat().st_size,'assets',(OUT/'assets.vpk').stat().st_size)
+    import gun;gun.add(assets,Path(S)/'tmp.bin');OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);B.write_vpk(OUT/'assets.vpk',assets);print('donor',(OUT/'donor.vmdl_c').stat().st_size,'assets',(OUT/'assets.vpk').stat().st_size)
 main()
