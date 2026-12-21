@@ -35,13 +35,19 @@ def groom(fr):
     X=P2.reshape(-1,3);v=np.tile([.0,.0,.42,.46,.4,.44,.84,1,.88],len(P2));dd,j=tr.query(X,k=4);nn=sk['N'][j].mean(1);nn/=np.linalg.norm(nn,axis=1,keepdims=True)
     h=((X-sk['P'][j].mean(1))*nn).sum(1);want=.004+.016*v;push=np.where((h>-.12)&(dd[:,0]<.14),np.maximum(want-h,0),0)*(v>0);X=X+nn*push[:,None]
     fr['P']=X;dd,j=tr.query(fr['P'],k=4);N2=sk['N'][j].mean(1);N2=.85*N2+.15*np.repeat(e,9,0);fr['N']=N2/np.linalg.norm(N2,axis=1,keepdims=True)
-    F=fr['F'].reshape(-1,7,3);A=fr['P'];fn=np.cross(A[F[:,:,1]]-A[F[:,:,0]],A[F[:,:,2]]-A[F[:,:,0]]);bad=np.einsum('ctk,ck->c',fn,n)<0;F[bad]=F[bad][:,:,::-1];fr['F']=F.reshape(-1,3)
+    F=fr['F'].reshape(-1,7,3);A=fr['P'];fn=np.cross(A[F[:,:,1]]-A[F[:,:,0]],A[F[:,:,2]]-A[F[:,:,0]]);bad=np.einsum('ctk,ck->c',fn,n)<0;F[bad]=F[bad][:,:,::-1];fn=fn.sum(1);fn[bad]*=-1;fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-9
+    f9=np.repeat(fn,9,0);N3=fr['N'];low=(N3*f9).sum(1,keepdims=True);N3=N3+f9*np.maximum(.25-low,0)*1.1;fr['N']=N3/np.linalg.norm(N3,axis=1,keepdims=True);fr['F']=F.reshape(-1,3)
     # weights under the root so tufts move with the skin they grow from
     return fr
 PART=[]
 def main(gain=True):
     gr=grade if gain else (lambda c:c)
     base=rgb('body_base_base.png');ao=np.asarray(Image.open(T+'body_base_ao.png').convert('L')).astype(float)[...,None]/255
+    # the bare lips are far brighter than the fur around them: tone them down
+    from PIL import ImageDraw,ImageFilter
+    K=np.load(S+'k.npz');lip=[j for j,n in enumerate(K['bn']) if str(n).startswith('head lip')];lw=(K['m0W']*np.isin(K['m0B'],lip)).sum(1);mask=Image.new('L',(1024,1024));dr=ImageDraw.Draw(mask)
+    for f in K['m0F'][lw[K['m0F']].min(1)>.55]:dr.polygon([(float(u*1024),float((1-v)*1024)) for u,v in K['m0U'][f]],fill=255)
+    lm=np.asarray(mask.filter(ImageFilter.GaussianBlur(5))).astype(float)[...,None]/255;base=base*(1-lm*(1-np.array([.50,.62,.64])))
     Image.fromarray((gr(base*(.55+.45*ao))*255).round().astype('u1')).resize((2048,2048),Image.LANCZOS).save(S+'t_skin.png')
     A=np.zeros((2048,2048,3))+.1
     # detail atlas: teeth top-left, eyeball top-right, iris bottom-left
@@ -57,7 +63,8 @@ def main(gain=True):
             q=o[b[j]:b[j+1]]
             if len(q)<7:continue
             cards.append((i,q,col[q].mean(0),q[np.argsort(U[q,1])]))
-    C=np.array([c[2] for c in cards]);rng=np.random.default_rng(3);K=64;ce=C[rng.choice(len(C),K,False)]
+    C=np.array([c[2] for c in cards]);l=C@[.2126,.7152,.0722];C=C*np.maximum(1,.36/np.maximum(l,.02))[:,None]*(l<.36)[:,None]+C*(l>=.36)[:,None];C[l<.12]=np.array([.17,.42,.42])  # roots that sampled painted shadow
+    rng=np.random.default_rng(3);K=64;ce=C[rng.choice(len(C),K,False)]
     for _ in range(25):
         a=((C[:,None]-ce)**2).sum(2).argmin(1);ce=np.array([C[a==k].mean(0) if (a==k).any() else ce[k] for k in range(K)])
     print('cards',len(cards),'palette err',np.abs(C-ce[a]).mean().round(4))

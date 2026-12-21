@@ -65,10 +65,35 @@ def lids(V,W,Bi):
             ids=[IX[n] for n in BN if n.startswith(f'head eyelid {part} {side}')];w=(W*np.isin(Bi,ids)).sum(1)
             a=np.radians(-ang);R=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);V+=w[:,None]*((V-c)@R.T+c-V)
     return V
+# open smile, posed with the rig's own mouth bones: jaw angle, then (out, back, up) moves in source metres
+JAW=11.
+SMILE={'head lip corner upper':(.052,.030,.046),'head lip upper':(.024,.010,.020),'head lip lower':(.026,.012,.016),'head mouth 2':(.036,.018,.040),
+       'head mouth 3':(.016,.002,.026),'head mouth 1':(.012,.0,.016),'head cheek 2':(.018,-.006,.028),'head cheek 1':(.008,-.004,.018),'head cheek 3':(.014,.0,.012)}
+def smile_deltas():
+    """Per-bone (rotation, translation) with children following their parents."""
+    out={}
+    def delta(b):
+        if b in out:return out[b]
+        n=BN[b];up=(np.eye(3),np.zeros(3)) if par[b]<0 else delta(par[b]);R,t=np.eye(3),np.zeros(3);h=BH[b]
+        if n=='head jaw':a=np.radians(JAW);R=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);t=h-R@h
+        for side,m in(('left',1),('right',-1)):
+            k=n.replace(' '+side,'')
+            if ' '+side in n and k in SMILE:t=np.array(SMILE[k])*[m,1,1]
+        out[b]=(up[0]@R,up[0]@t+up[1]);return out[b]
+    for b in range(len(BN)):delta(b)
+    return out
+SM=smile_deltas()
+def smile(V,W,Bi):
+    o=V.copy()
+    for b in np.unique(Bi[W>0]):
+        R,t=SM[b]
+        if np.allclose(R,np.eye(3)) and np.allclose(t,0):continue
+        w=(W*(Bi==b)).sum(1)[:,None];o+=w*(V@R.T+t-V)
+    return o
 def fit(i):
     V,W,Bi=D[f'm{i}P'],D[f'm{i}W'].copy(),D[f'm{i}B'];W/=W.sum(1,keepdims=True);N=D[f'm{i}N']
     def pos(V):
-        V=lids(V,W,Bi);tr=trunk(V);o=np.zeros_like(V)
+        V=smile(lids(V,W,Bi),W,Bi);tr=trunk(V);o=np.zeros_like(V)
         for b in np.unique(Bi[W>0]):
             w=(W*(Bi==b)).sum(1)[:,None];x=X.get(BN[b]);o+=w*(tr if x is None else V@x[0].T+x[1])
         return o
