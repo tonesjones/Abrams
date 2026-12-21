@@ -15,7 +15,7 @@ for p,q,k in zip(sk['m_bonePosParent'],sk['m_boneRotParent'],sk['m_nParent']):
 TJ={n:np.array([g[1,3],-g[0,3],g[2,3]])*.0254 for n,g in zip(TN,G)}
 sj=lambda n:BH[IX[n]]
 unit=lambda v:v/np.linalg.norm(v)
-P=dict(girth=1.10,zs=[-.02,.10,.196,.443,.753,.90,1.152,1.438,1.70,1.937,2.6],zd=[.0,.12,.24,.66,1.16,1.33,1.62,1.92,2.14,2.36,3.05],
+P=dict(girth=1.19,zs=[-.02,.10,.196,.443,.753,.90,1.152,1.438,1.70,1.937,2.6],zd=[.0,.12,.24,.66,1.16,1.33,1.62,1.92,2.14,2.36,3.05],
        ys=[0,.196,.7,1.152,1.438,1.9,2.6],yo=[.12,.13,.10,.12,.15,.18,.18],lid=58.)
 def trunk(X):
     g=P['girth'];return np.stack([X[:,0]*g,X[:,1]*g+np.interp(X[:,2],P['ys'],P['yo']),np.interp(X[:,2],P['zs'],P['zd'])],1)
@@ -24,7 +24,7 @@ def frame(a,b,across):
 def seg(sa,sb,da,db,sac,dac,girth,maxax=9):
     """affine: src segment -> dst segment; axial scale matches lengths, girth fixed"""
     Fs=frame(sa,sb,sac);Fd=frame(da,db,dac);ax=min(np.linalg.norm(db-da)/np.linalg.norm(sb-sa),maxax);A=Fd@np.diag([ax,girth,girth])@Fs.T;return A,da-A@sa
-HEAD=1.12
+HEAD=1.21
 # stand upright: straighten the source's hunched upper spine and neck (degrees back)
 UPPER,NECK=24.,17.
 def rotx(deg,c):
@@ -35,14 +35,14 @@ def upright(V,W,Bi):
     o=V.copy()
     for n,(R,t) in POSTURE.items():o+=(W*(Bi==IX[n])).sum(1)[:,None]*(V@R.T+t-V)
     return o
-hs=sj('head neck upper');hd=trunk((_n[0]@hs+_n[1])[None])[0]
+hs=sj('head neck upper');hd=trunk((_n[0]@hs+_n[1])[None])[0]+np.array([0,.0,.03])
 X={};T={}   # src bone -> affine or 'trunk'; src bone -> target bone(s)
 Y=np.array([0,1.,0])
 for side,q,m in(('left','L',1),('right','R',-1)):
     a=lambda n:sj(f'arm {side} '+n);t=lambda n:TJ[n+'_'+q]
-    out=np.array([m*.09,0,.03]);sh=t('arm_upper')+out;el=t('arm_lower')+out*.45;wr=t('hand')
-    U=seg(a('shoulder 2'),a('elbow'),sh,el,Y,Y,1.0);L=seg(a('elbow'),a('wrist'),el,wr,Y,Y,.95)
-    dac=TJ['finger_pinky_0_'+q]-TJ['finger_index_0_'+q];sac=a('finger 4a')-a('finger 2a');H=seg(a('wrist'),a('finger 3a'),wr,t('finger_middle_0')*.6+t('finger_ring_0')*.4,sac,dac,.88)
+    out=np.array([m*.125,0,.03]);sh=t('arm_upper')+out;el=t('arm_lower')+out*.45;wr=t('hand')
+    U=seg(a('shoulder 2'),a('elbow'),sh,el,Y,Y,1.10);L=seg(a('elbow'),a('wrist'),el,wr,Y,Y,1.05)
+    dac=TJ['finger_pinky_0_'+q]-TJ['finger_index_0_'+q];sac=a('finger 4a')-a('finger 2a');H=seg(a('wrist'),a('finger 3a'),wr,t('finger_middle_0')*.6+t('finger_ring_0')*.4,sac,dac,.94)
     for n in('shoulder 2','shoulder 2 adj. 1','shoulder 2 adj. 2','shoulder 2 adj. 3'):X[f'arm {side} '+n]=U
     for n in('elbow','elbow adj. 1','elbow adj. 2','elbow adj. 3'):X[f'arm {side} '+n]=L
     X[f'arm {side} wrist']=H
@@ -54,7 +54,7 @@ for side,q,m in(('left','L',1),('right','R',-1)):
         base=H[0]@a(f'finger {i}a')+H[1];off=(base-J[0])*(.75 if i!=1 else .5);prev=J[0]+off
         for k,c in enumerate('abc'):
             nx=a(f'finger {i}{"bc"[k]}') if k<2 else a(f'finger {i}c_end');da=J[k]+off*(1-.2*k);db=J[k+1]+off*(1-.2*(k+1))
-            X[f'arm {side} finger {i}{c}']=seg(a(f'finger {i}{c}'),nx,da,db,sac,dac,.80,1.25);T[f'arm {side} finger {i}{c}']=f'finger_{f}_{k}_{q}'
+            X[f'arm {side} finger {i}{c}']=seg(a(f'finger {i}{c}'),nx,da,db,sac,dac,.86,1.25);T[f'arm {side} finger {i}{c}']=f'finger_{f}_{k}_{q}'
     for n,b in(('thigh','leg_upper'),('thigh adj. 1','leg_upper'),('knee','leg_lower'),('knee adj. 1','leg_lower'),('ankle','ankle')):T[f'leg {side} '+n]=f'{b}_{q}'
     for n in BN:
         if n.startswith(f'leg {side} toes'):T[n]='ball_'+q
@@ -127,6 +127,18 @@ def fit(i):
         for b,h in zip(SB,hat[v]):
             if h>0:a[b]=a.get(b,0)+t*h
         r=sorted(a.items(),key=lambda z:-z[1])[:4];TB[v]=[z[0] for z in r]+[0]*(4-len(r));W[v]=[z[1] for z in r]+[0]*(4-len(r));W[v]/=W[v].sum()
+    # soften the skin weights where shoulder, neck and back meet, so the surface does not tear open
+    if i==0:
+        from scipy.sparse import coo_matrix,diags
+        _,wd=np.unique(D['m0P'].round(5),axis=0,return_inverse=True);wd=wd.reshape(-1);n_=wd.max()+1;f=wd[D['m0F']];e=np.r_[f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]];e=np.r_[e,e[:,::-1]]
+        A=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(n_,n_)).tocsr();A.data[:]=1;A=diags(1/np.asarray(A.sum(1)).ravel())@A
+        sw=np.zeros((n_,len(TN)));z=np.zeros(n_);x=np.zeros(n_);z[wd]=Q[:,2];x[wd]=abs(Q[:,0])
+        for k in range(4):sw[wd,TB[:,k]]=0
+        for k in range(4):
+            u=np.zeros((n_,len(TN)));u[wd,TB[:,k]]=W[:,k];sw+=u
+        hw=sw[:,TN.index('head')];k=(np.interp(z,[1.95,2.1,2.55,2.7],[0,1,1,0])*np.interp(x,[.62,.75],[1,0])*np.clip(1-3*hw,0,1))[:,None]
+        for _ in range(12):sw=sw*(1-.6*k)+.6*k*(A@sw)
+        t=np.argpartition(-sw,4,1)[:,:4];w=np.take_along_axis(sw,t,1);w/=w.sum(1,keepdims=True);TB,W=t[wd],w[wd]
     # knees: the visible knee sits lower than the joint, so split thigh/calf by height
     for q in'LR':
         up,lo=TN.index('leg_upper_'+q),TN.index('leg_lower_'+q);leg=np.isin(TB,(up,lo));s=np.clip((Q[:,2]-.70)/(.98-.70),0,1);s=s*s*(3-2*s)

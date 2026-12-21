@@ -89,8 +89,6 @@ def main():
         ctrl=copy.deepcopy(bc);ctrl['m_Name']=name;md=copy.deepcopy(bm);o=md['m_sceneObjects'][0];call=o['m_drawCalls'][0];o['m_drawCalls']=[];vbs,ibs=[],[];allP=[];allB=[]
         for k,(mat,m) in enumerate(parts):
             p,v,den=pack(*m,local);f=m[5]
-            # tufts get a second, reversed side sharing the same outward normals, so undersides stay lit
-            if mat.endswith('_fur'):f=np.concatenate([f,f[:,::-1]])
             assert len(p)<65536;c=copy.deepcopy(call);c['m_flUvDensity']=den;c['m_nVertexCount']=len(p);c['m_nIndexCount']=f.size;c['m_indexBuffer']['m_hBuffer']=k;c['m_vertexBuffers'][0]['m_hBuffer']=k;c['m_material'].value=DIR+mat+'.vmat';o['m_drawCalls'].append(c)
             x=copy.deepcopy(ctrl['m_vertexBuffers'][0]);x['m_nElementCount']=len(p);e=R.encode_vertices(v,fv);x['m_nBlockIndex']=add(b'MVTX',e);assert (R.decode_vertices(out,x)==v).all();vbs.append(x)
             y=copy.deepcopy(ctrl['m_indexBuffers'][0]);y['m_nElementCount']=f.size;y['m_nBlockIndex']=add(b'MIDX',enc_index(f));g=R.decode_indices(out,y).reshape(-1,3);canon=lambda t:np.sort([tuple(np.roll(r,-r.argmin())) for r in t[:200]],0);assert (canon(g)==canon(f)).all();ibs.append(y);allP.append(p);allB.append((m[2],m[3]))

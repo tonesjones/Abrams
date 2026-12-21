@@ -7,7 +7,7 @@ from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_c
 Z=np.load(S+'fit.npz');names=[str(n) for n in Z['parts']];g=lambda i:{k:Z[f'm{i}{k}'] for k in'PNBWFUV'}
 def lin(a):return np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
 def srgb(a):a=np.clip(a,0,1);return np.where(a<=.0031308,a*12.92,1.055*a**(1/2.4)-.055)
-GAIN,SAT=.50,1.18   # Deadlock's hero lighting lifts albedo a lot; compensate
+GAIN,SAT=.82,1.32   # Deadlock's hero lighting lifts albedo a lot; compensate
 def grade(c):
     c=lin(c)*GAIN;l=(c@[.2126,.7152,.0722])[...,None];return srgb(np.clip(l+(c-l)*SAT,0,1))
 rgb=lambda f:np.asarray(Image.open(T+f).convert('RGB')).astype(float)/255
@@ -101,7 +101,7 @@ def groom(fr):
     m_=int(max(sk['B'].max(),fr['B'].max()))+1;near=tr.query(fr['P'],k=4)[1];Wd=np.zeros((len(near),m_),'f4');rows=np.arange(len(near))
     for a in range(4):
         for b in range(4):np.add.at(Wd,(rows,sk['B'][near[:,a],b]),sk['W'][near[:,a],b]/4)
-    C=Wd.reshape(-1,9,m_);ro=C[:,:2].mean(1,keepdims=True);far=np.abs(C-ro).sum(2)>.9;C=np.where(far[:,:,None],ro,.5*C+.5*ro).reshape(-1,m_);top=np.argpartition(-C,4,1)[:,:4];w4=np.take_along_axis(C,top,1).astype(float);fr['B']=top;fr['W']=w4/w4.sum(1,keepdims=True)
+    C=Wd.reshape(-1,9,m_);ro=C[:,:2].mean(1,keepdims=True);far=np.abs(C-ro).sum(2)>.9;C=np.where(far[:,:,None],ro,.8*C+.2*ro).reshape(-1,m_);top=np.argpartition(-C,4,1)[:,:4];w4=np.take_along_axis(C,top,1).astype(float);fr['B']=top;fr['W']=w4/w4.sum(1,keepdims=True)
     return fr
 PART=[]
 def main(gain=True):
@@ -117,6 +117,10 @@ def main(gain=True):
     sk=g(0);rt=np.concatenate([g(i)['P'] for i,n in enumerate(names) if 'fur' in n]);cov=cKDTree(rt).query(sk['P'])[0];mask=Image.new('L',(1024,1024));dr=ImageDraw.Draw(mask)
     for f in sk['F'][(cov[sk['F']]<.022).all(1)]:dr.polygon([(float(u*1024),float((1-v)*1024)) for u,v in sk['U'][f]],fill=255)
     um=np.asarray(mask.filter(ImageFilter.GaussianBlur(4))).astype(float)[...,None]/255;base=base*(1-.30*um*(1-lm))
+    # back spikes catch far more light than the coat in game: tone them down
+    h=next(i for i,x in enumerate(names) if 'horns' in x);K=np.load(S+'k.npz');hp=K[f'm{h}P'];mask=Image.new('L',(1024,1024));dr=ImageDraw.Draw(mask)
+    for f in K[f'm{h}F'][((abs(hp[:,0])<.12)&((hp[:,1]>.12)|((hp[:,1]>-.55)&(hp[:,2]>.3))))[K[f'm{h}F']].all(1)]:dr.polygon([(float(u*1024),float((1-v)*1024)) for u,v in K[f'm{h}U'][f]],fill=255)
+    base=base*(1-.45*np.asarray(mask.filter(ImageFilter.GaussianBlur(3))).astype(float)[...,None]/255)
     Image.fromarray((gr(base*(.55+.45*ao))*255).round().astype('u1')).resize((2048,2048),Image.LANCZOS).save(S+'t_skin.png')
     A=np.zeros((2048,2048,3))+.1
     # detail atlas: teeth top-left, eyeball top-right, iris bottom-left
@@ -169,6 +173,8 @@ def main(gain=True):
         out['P'].append(p);out['N'].append(nn);out['B'].append(m['B'][s]);out['W'].append(m['W'][s]);out['U'].append(np.stack([uu,w],1));out['F'].append(f+n);n+=9;PART.append(names[i])
     fr={k:np.concatenate(v) for k,v in out.items()};fr=groom(fr);0
     lips=smooth_lips(g(next(i for i,x in enumerate(names) if 'body base' in x)))
+    # sink skin that carries fur a little, so it cannot poke through the coat in motion
+    dd=cKDTree(rt).query(lips['P'])[0];face=np.isin(lips['B'],[list(Z['names']).index('head')])*lips['W'];sink=np.interp(dd,[.018,.035],[.014,0])*np.clip(1-2*face.sum(1),0,1);lips['P']=lips['P']-lips['N']*sink[:,None]
     def join(L,tr):
         r={k:[] for k in'PNBWUF'};n=0
         for i,(sx,sy,ox,oy) in zip(L,tr):

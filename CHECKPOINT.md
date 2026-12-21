@@ -2,7 +2,9 @@
 
 ## 2026-12-21: fur version from the user's KH3 model
 
-`release/fur/Sully_Abrams_Fur.zip` is checked offline only and **not yet tested in game**.
+In game (2026-12-21) the user called the first fur build they tried the best result so far, but
+too dark. `release/fur/Sully_Abrams_Fur.zip` now holds the brighter, larger version, which is
+checked offline only and **not yet tested in game**.
 The confirmed smooth build in `release/repaired/` is unchanged and is the rollback.
 
 - Source: an FBX the user downloaded from Sketchfab ("Sulley Monsters Inc (KH3)" by
@@ -12,16 +14,19 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - The model has its own skeleton. `tools/fur/fit.py` lowers the T-pose arms onto Abrams'
   bind pose, maps its bones to his, and opens the eyes with the rig's eyelid bones.
 - Fur strips are cut into opaque tufts because we could not confirm where Deadlock's
-  `pbr.vfx` stores opacity for alpha-tested hair. Each tuft also has a reversed copy of its
-  triangles that shares the same outward normals. Without it, tufts seen from behind shade
-  black ("black hairs"), and Cycles previews still show that. Judge fur with a renderer that
-  culls back faces and uses the vertex normals as given.
+  `pbr.vfx` stores opacity for alpha-tested hair. Tufts are single-sided. A version with
+  reversed copies of the triangles (commit "Polish the fur Sully") rendered brown in game:
+  measured from a screenshot, the fur got almost none of the key light while bare skin beside
+  it was lit normally. The likely cause is the copies shadowing the fur, but that is not
+  proven. Don't add them back without an in-game test.
 - `groom` in `geometry.py` lines neighbouring tufts up, sweeps them along the lip line, keeps
   them within about 6 cm of the skin, and gives them the weights of the skin underneath.
   `smooth_lips` refines and rounds the lips.
 - The source normal map has the opposite green direction to Deadlock's, so it is flipped.
-- About 264k triangles up close, 155k, 100k and 67k with distance. Fur is counted twice for
-  its reversed side, and only one side of each tuft is ever drawn. Stock body and face: 93k.
+- About 155k triangles up close, 100k, 73k and 57k with distance. Stock body and face: 93k.
+- Size in the idle pose: 3.03 m tall and 1.52 m wide, against 2.91 m and 1.44 m for stock.
+- Skin that carries fur is sunk 1.4 cm, and skin weights are smoothed around the neck and
+  shoulders, so bare skin does not tear through the coat.
 - The source stands hunched, so `UPPER` and `NECK` in `fit.py` straighten its spine, and the
   torso is weighted by height to Abrams' own spine joints. He still leans in the melee and
   charge clips because stock Abrams does.
