@@ -62,10 +62,22 @@ for n,b in(('root pelvis','pelvis'),('root hips','pelvis'),('root ground','pelvi
 A=np.eye(3)*HEAD
 for n in BN:
     if n.startswith(('head','unused head')) and n!='head neck lower':X[n]=(A,hd-A@hs);T[n]='head'
-# tail: keep its root on the body, end near the stock tail tip
-ts=[sj(f'spine tail {i}') for i in(1,2,3,4)]+[sj('spine tail 4_end')];r=trunk(ts[0][None])[0]
-td=[r,np.array([0,.62,.93]),np.array([0,.76,.62]),np.array([0,.93,.38]),np.array([0,1.17,.26])]
-for i in range(4):X[f'spine tail {i+1}']=seg(ts[i],ts[i+1],td[i],td[i+1],np.array([1.,0,0]),np.array([1.,0,0]),1.05);T[f'spine tail {i+1}']=['tail_3','tail_6','tail_9','tail_12'][i]
+# tail: one smooth curve that sweeps back and curls up, carried by Abrams' simulated tail chain
+from scipy.interpolate import CubicSpline
+ts=[sj(f'spine tail {i}') for i in(1,2,3,4)]+[sj('spine tail 4_end')];TA=ts[0];TL=np.linalg.norm(ts[-1]-TA);TD=(ts[-1]-TA)/TL;TN_=np.cross(np.array([1.,0,0]),TD)
+r=trunk(TA[None])[0]
+CURL=np.array([[r[1],r[2]],[r[1]+.17,r[2]-.27],[.83,.75],[1.02,.56],[1.26,.48],[1.49,.56],[1.59,.76],[1.50,.93],[1.36,.93]])   # (back, up) in metres
+_a=np.r_[0,np.cumsum(np.linalg.norm(np.diff(CURL,axis=0),axis=1))];_a/=_a[-1];_c=CubicSpline(_a,CURL);_g=np.linspace(-.12,1.1,600)
+_q=np.where(_g[:,None]<0,CURL[0]+_g[:,None]*_c(0,1),np.where(_g[:,None]>1,CURL[-1]+(_g[:,None]-1)*.22*_c(1,1),_c(np.clip(_g,0,1))))
+TAIL_BONES=[f'tail_{k}' for k in range(4,14)]+['tail_end']
+_all=np.concatenate([D[f'm{i}P'][(D[f'm{i}W']*np.isin(D[f'm{i}B'],[IX['spine tail 4']])).sum(1)>.5] for i in range(2)]);TU=((_all-TA)@TD).max()/TL
+def tail_u(V):return np.clip((V-TA)@TD/TL/TU,-.12,1.1)
+def tail_map(V):
+    u=tail_u(V);c=np.stack([np.interp(u,_g,_q[:,k]) for k in(0,1)],1);e=1e-3;t=np.stack([np.interp(u+e,_g,_q[:,k])-np.interp(u-e,_g,_q[:,k]) for k in(0,1)],1);t/=np.linalg.norm(t,axis=1,keepdims=True)+1e-12
+    n=np.stack([-t[:,1],t[:,0]],1);h=(V-TA)@TN_;over=((V-TA)@TD/TL/TU-u)*TL
+    side=np.sign(TN_[1]*-TD[2]+TN_[2]*TD[1]);k=1.12*side*h[:,None]
+    yz=c+n*k+t*over[:,None]*.3;return np.stack([V[:,0]*1.12,yz[:,0],yz[:,1]],1)
+for i in range(4):X[f'spine tail {i+1}']='tail';T[f'spine tail {i+1}']='tail_4'
 def lids(V,W,Bi):
     """Open the eyes with the rig's own eyelid bones."""
     V=V.copy()
@@ -107,14 +119,20 @@ def smile(V,W,Bi):
 def fit(i):
     V,W,Bi=D[f'm{i}P'],D[f'm{i}W'].copy(),D[f'm{i}B'];W/=W.sum(1,keepdims=True);N=D[f'm{i}N']
     def pos(V):
-        V=smile(lids(V,W,Bi),W,Bi);tr=trunk(upright(V,W,Bi));o=np.zeros_like(V)
+        V=smile(lids(V,W,Bi),W,Bi);tr=trunk(upright(V,W,Bi));tm=tail_map(V);o=np.zeros_like(V)
         for b in np.unique(Bi[W>0]):
-            w=(W*(Bi==b)).sum(1)[:,None];x=X.get(BN[b]);o+=w*(tr if x is None else V@x[0].T+x[1])
+            w=(W*(Bi==b)).sum(1)[:,None];x=X.get(BN[b]);o+=w*(tr if x is None else tm if isinstance(x,str) else V@x[0].T+x[1])
         return o
     Q=pos(V);e=2e-3
     # transform normals through the local deformation (inverse transpose of a numeric Jacobian)
     J=np.stack([(pos(V+np.eye(3)[k]*e)-Q)/e for k in range(3)],2);n=np.einsum('vij,vj->vi',np.linalg.inv(J).transpose(0,2,1),N);n/=np.linalg.norm(n,axis=1,keepdims=True)
     tb=np.array([TN.index(T[x]) if x in T else -1 for x in BN]);TB=tb[Bi];assert (TB[W>1e-6]>=0).all(),{BN[b] for b in Bi[(W>1e-6)&(TB<0)]}
+    # tail: spread over the whole chain by distance along the curve
+    tb_=TN.index('tail_4');tw=(W*(TB==tb_)).sum(1);u=np.clip(tail_u(V),0,1)*(len(TAIL_BONES)-1);lo=np.minimum(u.astype(int),len(TAIL_BONES)-2)
+    for v in np.nonzero(tw>1e-6)[0]:
+        a={int(b):w for b,w in zip(TB[v],W[v]) if w>0 and b!=tb_};fr=u[v]-lo[v]
+        for b,w in((TN.index(TAIL_BONES[lo[v]]),1-fr),(TN.index(TAIL_BONES[lo[v]+1]),fr)):a[b]=a.get(b,0)+tw[v]*w
+        r=sorted(a.items(),key=lambda z:-z[1])[:4];TB[v]=[z[0] for z in r]+[0]*(4-len(r));W[v]=[z[1] for z in r]+[0]*(4-len(r));W[v]/=W[v].sum()
     # spine: Abrams' joints sit higher than this torso's own, so weight it by height
     ZB=[1.55,1.77,1.97,2.18,2.38];SB=[TN.index(x) for x in('pelvis','spine_0','spine_1','spine_2','spine_3')];sp=np.isin(TB,SB)
     hat=np.stack([np.interp(Q[:,2],ZB,np.eye(5)[k]) for k in range(5)],1)

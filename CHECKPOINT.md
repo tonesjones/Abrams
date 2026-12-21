@@ -2,8 +2,10 @@
 
 ## 2026-12-21: fur version from the user's KH3 model
 
-**Confirmed in game by the user (2026-12-21):** color and size are good. This is the build to
-keep: `release/fur/Sully_Abrams_Fur.zip`, VPK SHA256
+`release/fur/Sully_Abrams_Fur.zip` has a new curled tail and is **not yet tested in game**.
+
+**Confirmed in game by the user (2026-12-21):** the build before the tail change, commit
+760a5f1, has good color and size. Its VPK SHA256 is
 `45a773f8be39893d1c001cdfa76c8c3e6427f586ea562be5757a4e0b15061378`. The user has not reported on
 crosshair clearance, hit registration, frame rate or outdoor lighting for this build.
 The confirmed smooth build in `release/repaired/` is unchanged and is the rollback.
@@ -31,6 +33,9 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - The source stands hunched, so `UPPER` and `NECK` in `fit.py` straighten its spine, and the
   torso is weighted by height to Abrams' own spine joints. He still leans in the melee and
   charge clips because stock Abrams does.
+- The tail follows the `CURL` curve in `fit.py` and is weighted along `tail_4` to `tail_end`.
+  Stock Abrams simulates that chain as cloth (`m_pFeModel` in PHYS), so the game swings it live.
+  The simulation itself is unchanged and can't be previewed offline.
 - The mouth is a fixed open smile, posed with the model's own jaw, lip and cheek bones
   (`JAW` and `SMILE` in `fit.py`). The bare lips are darkened to match the fur.
 - Hitboxes and camera anchors come from stock through `build_skin.py`, as before.
