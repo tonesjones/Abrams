@@ -181,14 +181,14 @@ def splice(host_path, out_path):
 
     skeleton = data["m_modelSkeleton"]
     root = [float(v) for v in skeleton["m_boneRotParent"][skeleton["m_boneName"].index("root_motion")]]
-    stock_attachments = {}
+    stock_rigging = {}
     for mesh in ctrl["embedded_meshes"]:
         index = mesh["m_nDataBlock"]
         mdat = kv3_read_block(host[index].data).value
         converted = update_root_attachments(mdat["m_attachments"], root)
         if converted:
             host[index] = Block(b"MDAT", kv3_write_block(mdat))
-        stock_attachments[mesh["m_Name"]] = mdat["m_attachments"]
+        stock_rigging[mesh["m_Name"]] = {k: mdat[k] for k in ("m_attachments", "m_hitboxsets")}
     print(f"camera anchors: {converted} converted per mesh" if converted else "camera anchors: already current")
 
     base = len(host)
@@ -199,9 +199,10 @@ def splice(host_path, out_path):
         layout["m_nDataBlock"] += base
         for buffer in layout["m_vertexBuffers"] + layout["m_indexBuffers"] + layout["m_toolsBuffers"]:
             buffer["m_nBlockIndex"] += base
-        # The compiled donor has no attachments; stock carries them on every mesh.
+        # The compiled donor has no attachments or hitboxes; stock carries both on
+        # every mesh. Without hitboxes, shots pass straight through the hero.
         mdat = kv3_read_block(host[layout["m_nDataBlock"]].data).value
-        mdat["m_attachments"] = stock_attachments["abrams_model" if name == "body" else "abrams_face_model"]
+        mdat.update(stock_rigging["abrams_model" if name == "body" else "abrams_face_model"])
         host[layout["m_nDataBlock"]] = Block(b"MDAT", kv3_write_block(mdat))
         missing = [b for b in entry["bones"] if norm_bone(b) not in bones]
         if missing:

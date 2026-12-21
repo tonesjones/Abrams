@@ -3,8 +3,15 @@
 ## 2026-12-21: face and neck repaired at the source
 
 Current candidate: `release/repaired/Sully_Abrams.zip` (contains `pak69_dir.vpk`).
-In game (first package, 2026-12-21): the model showed up and ran, but the camera stayed
-in place. The package below adds the camera fix and has not been tested in game.
+In game (2026-12-21): the model, animations and camera work. Shots passed through an
+enemy Abrams because the body and face meshes had no hitboxes. The package below adds
+them and has not been tested in game.
+
+### Hitboxes
+
+The donor compile leaves `m_hitboxsets` empty. `build_skin.py` copies the stock sets (18
+bullet hitboxes and one `fx`) onto every body and face mesh, unmodified. They follow the
+stock bones, so the skin is exactly as easy to hit as normal Abrams. Never resize them.
 
 ### Camera anchors
 
@@ -13,7 +20,7 @@ models built from an older Abrams lose the third-person camera
 ([deadlock-mod-manager issue 902](https://github.com/deadlock-mod-manager/deadlock-mod-manager/issues/902)).
 `build_skin.py` converts them in every MDAT block and leaves an already current host
 alone. It also copies the 40 stock attachments onto the body and face meshes, which the
-donor compile had left empty. The older VPKs in this repo still have the camera bug.
+donor compile had left empty. The older VPKs in this repo still have the camera and hitbox bugs.
 
 To diagnose, launch with `-condebug` and search `console.log` for `Camera Pivot` or
 `VMDL Camera Pose Success`.
