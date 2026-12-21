@@ -2,9 +2,10 @@
 
 ## 2026-12-21: fur version from the user's KH3 model
 
-In game (2026-12-21) the user called the first fur build they tried the best result so far, but
-too dark. `release/fur/Sully_Abrams_Fur.zip` now holds the brighter, larger version, which is
-checked offline only and **not yet tested in game**.
+**Confirmed in game by the user (2026-12-21):** color and size are good. This is the build to
+keep: `release/fur/Sully_Abrams_Fur.zip`, VPK SHA256
+`45a773f8be39893d1c001cdfa76c8c3e6427f586ea562be5757a4e0b15061378`. The user has not reported on
+crosshair clearance, hit registration, frame rate or outdoor lighting for this build.
 The confirmed smooth build in `release/repaired/` is unchanged and is the rollback.
 
 - Source: an FBX the user downloaded from Sketchfab ("Sulley Monsters Inc (KH3)" by
@@ -17,8 +18,8 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
   `pbr.vfx` stores opacity for alpha-tested hair. Tufts are single-sided. A version with
   reversed copies of the triangles (commit "Polish the fur Sully") rendered brown in game:
   measured from a screenshot, the fur got almost none of the key light while bare skin beside
-  it was lit normally. The likely cause is the copies shadowing the fur, but that is not
-  proven. Don't add them back without an in-game test.
+  it was lit normally. Removing the copies and brightening the textures together fixed it, so
+  the copies are the likely cause. Don't add them back without an in-game test.
 - `groom` in `geometry.py` lines neighbouring tufts up, sweeps them along the lip line, keeps
   them within about 6 cm of the skin, and gives them the weights of the skin underneath.
   `smooth_lips` refines and rounds the lips.
@@ -38,8 +39,8 @@ Rebuild from the saved donor: `python tools/build_skin.py --skin fur`, plus `--g
 patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py` and `compile.py`
 in `tools/fur/`, then `build_skin.py`.
 
-Check in game: crosshair clearance (5 to 15 cm wider per side at the head and shoulders),
-fur color under Deadlock lighting, frame rate, and the look at a distance.
+Still worth checking in game: crosshair clearance, frame rate in team fights, daylight, and
+the look at a distance.
 
 ## 2026-12-21: face and neck repaired at the source
 
