@@ -1,14 +1,17 @@
 # Checkpoint: Sully Abrams
 
-## Newest build, not yet tested in game (2026-12-22)
+## Current version (2026-12-22)
 
 `release/fur/Sully_Abrams_Fur.zip` holds the match summary screen fix and the
 polish pass, both described below. The fix without the polish is in commit `1b5fc2c`.
 
+The user said "looks good merge it" about this build. They did not say which of the in-game checks
+listed under "Polish pass" they had done.
+
 - VPK SHA256: `15fac3e675d9d8cd238a45e35489955422825d64cee7417418f76fd555e2ad14`
 - Zip SHA256: `112e80e6c4123e8fa6beb1972103d4ca4ab1c326dde8ec78bcd2bae2019788c1`
 
-## Stable version (2026-12-22)
+## Previous version, for rollback (2026-12-22)
 
 The version the user approved in game is in commit `947c7d4`. To get it back:
 `git checkout 947c7d4 -- release/fur/Sully_Abrams_Fur.zip model_work/fur model_work/templates.vpk`.
