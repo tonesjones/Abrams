@@ -1,9 +1,20 @@
 # Checkpoint: Sully Abrams
 
-## Stable version (2026-12-22)
+## Current version (2026-12-22)
 
-`release/fur/Sully_Abrams_Fur.zip` is the version the user approved in game and plans to upload as
-the mod. Roll back to it if a later change goes wrong.
+`release/fur/Sully_Abrams_Fur.zip` holds the match summary screen fix and the
+polish pass, both described below. The fix without the polish is in commit `1b5fc2c`.
+
+The user said "looks good merge it" about this build. They did not say which of the in-game checks
+listed under "Polish pass" they had done.
+
+- VPK SHA256: `15fac3e675d9d8cd238a45e35489955422825d64cee7417418f76fd555e2ad14`
+- Zip SHA256: `112e80e6c4123e8fa6beb1972103d4ca4ab1c326dde8ec78bcd2bae2019788c1`
+
+## Previous version, for rollback (2026-12-22)
+
+The version the user approved in game is in commit `947c7d4`. To get it back:
+`git checkout 947c7d4 -- release/fur/Sully_Abrams_Fur.zip model_work/fur model_work/templates.vpk`.
 
 - VPK SHA256: `ac3801b9938f43f5387219a1459dd1435d4973cb47deda3a1de613b2988b0c31`
 - Zip SHA256: `75a8550b80002bfc3bb1221e824f8a89c516dc8aa7904dcfdc7e69bb739a5a24`
@@ -16,29 +27,53 @@ the same way.
 
 The older smooth skin, `release/repaired/Sully_Abrams.zip`, was confirmed on 2026-12-21.
 
-## Next: match summary screen
+## Match summary screen fix
 
-On the match summary (MVP) screen the fur on the chest and shoulder breaks into hard-edged, brownish
-shards, and the pistol fills the left side of the frame. The face looks fine. The user's screenshot
-showed the lit gun strips but no glow layers, so it was probably the build before the layered glow.
-Not diagnosed. Things to check first:
+The user reported jagged brown fur on the chest and shoulder, and said the face, body and arm
+proportions looked off. The closest pose is `ui_pose`, one of the 300 clips inside Abrams' compiled
+model. The gun sits a little lower in it than in the screenshot, so the game may adjust the pose.
+`tools/fur/refine.py` fixes, on the saved meshes (no source model needed):
 
-- That screen puts the camera very close, and may use a pose this repo has no clip for.
-- Tufts are single-sided and follow the nearest skin. A strongly bent shoulder can stretch them or
-  show them edge-on.
-- The camera angle may come from the `portrait_camera` attachment.
+- **Shards:** each corner of a tuft followed a different patch of skin, so tufts folded when the arm
+  was raised. Each tuft now has one set of weights. Tufts stretched by over half in `ui_pose` went
+  from 11.1% to 0.0%. Folded tufts also had normals facing away, which is the likely cause of the brown.
+- **Bald neck ring:** the source has fur there, but under the skin. 960 tufts were added to skin that
+  shows bare in five poses.
+- **Proportions:** head 10% smaller, arms 16% thicker. Joints, hands, gun and hitboxes are unchanged.
 
-Changing the fur means rerunning the source steps below, so ask the user to attach
-`sulley-monsters-inc-kh3.zip` again, plus a fresh screenshot from the stable version.
+`release/fur/summary_before_after.png` shows old (left) and new (right). Still to check in game: this
+screen, the color of the shoulder under its orange light, and that normal play looks right. The
+pistol still fills the left of the frame, because the camera is close to it.
+
+`refine.py` refuses to run twice. To change its settings, first restore the unrefined
+`model_work/fur/donor.vmdl_c` from commit `947c7d4`.
+
+## Polish pass
+
+- `polish.py`: strand normal map for the fur, brighter irises with a painted catchlight, and gloss for
+  the eyes, teeth, nose, claws and horns. Like `refine.py`, it runs once; restore
+  `model_work/fur/assets.vpk` from `947c7d4` before running it again.
+- `mouth_lining` in `refine.py`: a dark wall behind the teeth, so shoulder fur no longer shows through.
+  A trace can still show at one mouth corner in `ui_pose`. Deleting those tufts instead left the
+  shoulder bald in idle.
+- `tools/portraits.py`: every black pixel in the five portraits was transparent (pupils, mouth, neck).
+  Only the background is now. It also makes the map icon `bull_mm_psd`, which was still stock Abrams.
+  `bull_sm_psd_19f8ca40` is still stock: its color encoding is not understood.
+- `preview.py closeup` draws gloss and normal maps. Its lighting is a guess, not Deadlock's.
+
+To check in game: (1) summary screen, (2) proportions in play, (3) eyes, nose and teeth up close,
+(4) fur texture near and far, for shimmer, (5) map icon, (6) portraits in hero select and the top bar,
+(7) frame rate.
 
 ## Rebuild from the source model
 
 The KH3 download is not in git. Unpack its inner `source/sulley.zip` into
 `model_work/fur/source/`, install `requirements.txt`, then run, in `tools/fur/`:
 `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`, `glow_shells.py`, `compile.py`. Finish with
-`python tools/build_skin.py --skin fur` and `python tools/fur/preview.py check`.
+`python tools/build_skin.py --skin fur` and `python tools/fur/preview.py check`. `compile.py` applies
+`refine.py` and `polish.py` itself; that route has not been run since the change, for lack of the source model.
 
-Do not pipe `fit.py` into `head`: it saves at the end, and a closed pipe stops it first.
+Do not pipe `fit.py` or `refine.py` into `head`: they save at the end, and a closed pipe stops them first.
 
 ## What the fur build does
 
@@ -53,7 +88,7 @@ Do not pipe `fit.py` into `head`: it saves at the end, and a closed pipe stops i
   (rim, veins, smoke) around the pistol and horns.
 - `gun.py` also replaces `bull_muzzle_flash.vpcf_c` and `bull_shotgun_tracer.vpcf_c` with short lists
   of Valve's own electric effects.
-- Idle size is 3.03 m by 1.52 m, against 2.91 m by 1.44 m for stock. Hitboxes stay stock size.
+- Before `refine.py`, idle size was 3.03 m by 1.52 m, against 2.91 m by 1.44 m for stock. Hitboxes stay stock size.
 
 ## Lessons from testing in game
 

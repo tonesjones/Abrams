@@ -3,8 +3,8 @@
 A local skin that turns Abrams into a furry blue monster with an original glowing pistol.
 Private repo: it holds meshes and textures converted from game art (see Credits).
 
-**Stable version:** `release/fur/Sully_Abrams_Fur.zip`. Read `CHECKPOINT.md` before changing
-anything. It records what is confirmed in game, what is open, and what has already failed.
+**Current version:** `release/fur/Sully_Abrams_Fur.zip`. Read `CHECKPOINT.md` before changing
+anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
 ## Install
 
@@ -33,6 +33,10 @@ camera anchors to the layout Deadlock has used since October 2026.
 |---|---|
 | `tools/build_skin.py` | Builds and packs a skin from the saved meshes |
 | `tools/fur/` | Makes the fur skin's meshes, textures, pistol and glow |
+| `tools/fur/refine.py` | Tidies the fur for close-ups and sets the head and arm proportions |
+| `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
+| `tools/portraits.py` | Repairs the portraits' cut-outs and makes the map icon |
+| `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
 | `tools/SpliceHost/` | Compiled-model reader and writer, and the smooth skin's mesh repair |
 | `model_work/fur/` | Saved meshes and materials for the fur skin |

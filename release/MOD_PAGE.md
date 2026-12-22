@@ -13,7 +13,7 @@ smile, and an original black-and-steel pistol with crackling blue energy. His ho
 **Install:** use Add Local Mod in Deadlock Mod Manager, or put `pak69_dir.vpk` in
 `game/citadel/addons`. Disable other Abrams skins, then restart the game.
 
-**Known issues:** the fur can look jagged on the match summary screen. The face does not animate.
+**Known issues:** The face does not animate.
 The electric firing effects show on every Abrams you see.
 
 **Credits:** character model from Kingdom Hearts 3 (Square Enix / Disney), via guinavarro.al on
