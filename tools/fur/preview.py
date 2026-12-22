@@ -3,8 +3,11 @@
     pip install bpy numba etcpak keyvalues3 meshoptimizer numpy pillow scipy
     python tools/fur/preview.py check
     python tools/fur/preview.py draw out.png idle:.3:quarter:body bind:0:front:head
+    python tools/fur/preview.py closeup out.png [clip:time:degrees ...]
 
-A shot is clip:time:view:framing. Clips: bind, idle, run, melee, slide, charge, leap.
+`closeup` uses a near perspective camera and any of Abrams' 300 clips (see clips.py); by default it
+draws `ui_pose`, the closest match to the match summary screen. It needs no Blender.
+For `draw`, a shot is clip:time:view:framing. Clips: bind, idle, run, melee, slide, charge, leap.
 Views: front quarter side back. Framings: body head gun tail. Back faces are culled and
 vertex normals are used as given, which is how the game draws the fur; Blender is not.
 """
@@ -237,8 +240,45 @@ def draw(out, shots, size=960):
     sheet.save(out)
 
 
+def closeup(out, shots=("ui_pose:0:65", "ui_pose:0:115"), width=1200, height=1000, distance=62, focal=1000):
+    """Near perspective views aimed at the neck. Degrees: 0 is his front, 90 his left."""
+    from PIL import Image
+    from clips import Abrams
+    files, body, fill = B.read_vpk(VPK), Abrams(), rasteriser()
+    parts = [m for m in meshes(files) if "lod" not in m[0] and "glow_" not in m[1]]
+    maps = {m: texture(files, m) for m in {p[1] for p in parts}}
+    sheet = Image.new("RGB", (width * len(shots), height))
+    for i, shot in enumerate(shots):
+        clip, time, angle = shot.split(":")
+        world = body.pose(clip, float(time))
+        move, target = world @ np.linalg.inv(body.bind), world[body.names.index("neck_0")][:3, 3]
+        a = np.radians(float(angle))
+        back = np.array([np.cos(a), np.sin(a), -.05])
+        eye, back = target + back * distance, back / np.linalg.norm(back)
+        right = np.cross([0, 0, 1.0], back)
+        right /= np.linalg.norm(right)
+        up = np.cross(back, right)
+        lights = [q / np.linalg.norm(q) for q in (right * .55 + up * .55 + back * .65, -right * .8 + up * .3 - back * .3)]
+        depth, image = np.full((height, width), -1e9), np.ones((height, width, 3)) * [.03, .02, .017]
+        for _, material, p, n, uv, bones, weights, f in parts:
+            m = np.einsum("vk,vkij->vij", weights, move[bones])
+            q = np.einsum("vij,vj->vi", m[:, :3, :3], p) + m[:, :3, 3] - eye
+            n = np.einsum("vij,vj->vi", m[:, :3, :3], n)
+            n /= np.linalg.norm(n, axis=1, keepdims=True)
+            z = -(q @ back)
+            f = f[(z[f] > 2).all(1)].astype(np.int64)
+            z = np.maximum(z, .5)
+            screen = np.stack([q @ right / z * focal + width / 2, height / 2 - q @ up / z * focal, 1 / z], 1)
+            fill(screen, f, n, uv, maps[material], depth, image, *lights, back, False, 1.0, 0.0, 0.0, 0.0)
+        image = np.clip(image / (1 + .18 * image), 0, 1) ** (1 / 2.2)
+        sheet.paste(Image.fromarray((image * 255).astype("u1")), (width * i, 0))
+    sheet.save(out)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["draw"]:
         draw(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1:2] == ["closeup"]:
+        closeup(sys.argv[2], *([sys.argv[3:]] if sys.argv[3:] else []))
     else:
         check()
