@@ -1,1 +1,12 @@
-keyvalues3==0.7
+# rebuild from the saved meshes (tools/build_skin.py)
+keyvalues3
+# rebuild the meshes and textures (tools/SpliceHost/repair_mesh.py, tools/fur/)
+numpy
+scipy
+pillow
+etcpak
+meshoptimizer
+bpy
+# preview and check (tools/fur/preview.py)
+numba
+vpk

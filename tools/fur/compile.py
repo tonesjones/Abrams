@@ -7,8 +7,7 @@ import sys,copy,ctypes,struct,zlib;
 import numpy as np,etcpak,keyvalues3 as kv3;from PIL import Image;from pathlib import Path
 import build_skin as B,repair_mesh as R;from resource_io import *
 S=str(ROOT/'model_work/fur/work')+'/';OUT=ROOT/'model_work/fur';DIR='models/heroes_wip/abrams/materials/'
-A=B.read_vpk(B.COMPILED_ASSETS);tpl=lambda F,e:F[next(x for x in F if x.endswith(e))]()
-OLD=B.read_vpk(B.ROOT/'release/fullbody/accepted_baseline/pak69_sulley_fullbody_test_dir.vpk')
+A=B.read_vpk(B.TEMPLATES);tpl=lambda F,e:F[next(x for x in F if x.endswith(e))]()
 assets={}
 def res(raw):
     p=S+'tmp.bin';open(p,'wb').write(raw);return read_resource(p)
@@ -76,7 +75,7 @@ def main():
     M=np.load(S+'mesh.npz');names=[str(x) for x in M['names']];mesh=lambda k:[M[k+x] for x in'PNBWUF']
     for f in('skin','detail','fur'):color('sully_fur_'+f,f't_{f}.png')
     normal('sully_fur_skin_n',str(OUT/'source/body_base_nrm.png'),.86)
-    assets[DIR+'sully_fur_flat_n.vtex_c']=tpl(OLD,'eyes_vmat_g_tnormalroughness_d62ad136.vtex_c');assets[DIR+'sully_fur_ao.vtex_c']=tpl(A,'body_vmat_g_tambientocclusion_77e119ed.vtex_c')
+    assets[DIR+'sully_fur_flat_n.vtex_c']=tpl(A,'eyes_vmat_g_tnormalroughness_d62ad136.vtex_c');assets[DIR+'sully_fur_ao.vtex_c']=tpl(A,'body_vmat_g_tambientocclusion_77e119ed.vtex_c')
     vmat('sully_fur_skin','sully_fur_skin','sully_fur_skin_n',.86);vmat('sully_fur_detail','sully_fur_detail','sully_fur_flat_n',.8);vmat('sully_fur_fur','sully_fur_fur','sully_fur_flat_n',.8)
     stock=read_resource(B.STOCK)[2];sk=B.block_value(stock,b'DATA')['m_modelSkeleton'];base=read_resource(R.BASELINE);bc=next(m for m in B.block_value(base[2],b'CTRL')['embedded_meshes'] if m['m_Name']=='abrams_model');bm=kv3_read_block(base[2][bc['m_nDataBlock']].data).value
     known={str(b['m_boneName']):b for m in B.block_value(stock,b'CTRL')['embedded_meshes'][:4] for b in kv3_read_block(stock[m['m_nDataBlock']].data).value['m_skeleton']['m_bones']}

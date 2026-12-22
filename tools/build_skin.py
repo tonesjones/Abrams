@@ -25,10 +25,11 @@ from splice import BODY_HOST_NAMES, FACE_HOST_NAMES, apply_donor_layout, norm_bo
 
 MODEL = "models/heroes_wip/abrams/abrams.vmdl_c"
 STOCK = ROOT / "model_work/fullbody/stock" / MODEL
-COMPILED_ASSETS = ROOT / "release/fullbody/pak69_sulley_head_donor_v3_dir.vpk"
+# compiled portraits, the smooth skin's material, and the stock files the fur build copies formats from
+TEMPLATES = ROOT / "model_work/templates.vpk"
 # skin: donor meshes, package holding its materials and textures, output folder, zip name
 SKINS = {
-    "smooth": (ROOT / "model_work/repaired/sulley_donor.vmdl_c", COMPILED_ASSETS,
+    "smooth": (ROOT / "model_work/repaired/sulley_donor.vmdl_c", TEMPLATES,
                ROOT / "release/repaired", "Sully_Abrams.zip"),
     "fur": (ROOT / "model_work/fur/donor.vmdl_c", ROOT / "model_work/fur/assets.vpk",
             ROOT / "release/fur", "Sully_Abrams_Fur.zip"),
@@ -264,7 +265,7 @@ def main():
 
     spliced = release / "abrams.vmdl_c"
     materials = splice(host, donor, spliced)
-    portraits = read_vpk(COMPILED_ASSETS)
+    portraits = read_vpk(TEMPLATES)
     files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}
     if args.skin == "fur":
         files.update({n: load() for n, load in read_vpk(compiled).items()})

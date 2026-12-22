@@ -7,7 +7,9 @@ additive layers of geometry (glow_shells.py, glow_textures.py), so it always dra
 material settings come from pbr.slang in SteamDatabase/GameTracking-Deadlock.
 """
 import copy
+import os
 import struct
+import tempfile
 
 import build_skin as B
 import etcpak
@@ -17,7 +19,7 @@ import gun_textures
 from resource_io import Block, kv3_read_block, kv3_write_block, read_resource, write_resource
 
 DIR = "models/heroes_wip/abrams/materials/"
-RAW = B.ROOT / "vanilla_raw" / DIR
+TEMPLATES = B.read_vpk(B.TEMPLATES)
 GLOW = [0.08, 0.42, 1.0]
 STRENGTH = 7.0
 # Glow layers drawn over the pistol and horns. alpha_angle < 0 lights only the outline and > 0
@@ -42,6 +44,15 @@ EFFECTS = {
 }
 
 
+def stock(name):
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+        f.write(TEMPLATES[DIR + name]())
+    try:
+        return read_resource(f.name)
+    finally:
+        os.unlink(f.name)
+
+
 def value(blocks, typ=b"DATA"):
     return kv3_read_block(next(b.data for b in blocks if b.typ == typ)).value
 
@@ -52,7 +63,7 @@ def to_bytes(version, blocks, work):
 
 
 def mask_texture(mask):
-    template = (RAW / "abrams_head_emmisive_mask_png_1f8bb825.vtex_c").read_bytes()
+    template = TEMPLATES[DIR + "abrams_head_emmisive_mask_png_1f8bb825.vtex_c"]()
     head = struct.unpack_from("<I", template)[0]
     mips, a = [], mask * 255.0
     while a.shape[0] >= 4:
@@ -67,8 +78,8 @@ def mask_texture(mask):
 
 
 def gun_material(name, textures, work):
-    _, version, blocks = read_resource(RAW / "abrams_gun.vmat_c")
-    head = value(read_resource(RAW / "abrams_head.vmat_c")[2])
+    _, version, blocks = stock("abrams_gun.vmat_c")
+    head = value(stock("abrams_head.vmat_c")[2])
     data = value(blocks)
     data["m_materialName"] = name
     pick = lambda group, name: copy.deepcopy(next(p for p in head[group] if p["m_name"] == name))
@@ -94,7 +105,7 @@ def gun_material(name, textures, work):
 
 def layer_material(name, layer, work):
     """Unlit additive layer; the texture's alpha is its opacity."""
-    _, version, blocks = read_resource(RAW / "abrams_gun.vmat_c")
+    _, version, blocks = stock("abrams_gun.vmat_c")
     data = value(blocks)
     data["m_materialName"] = DIR + name + ".vmat"
     make = lambda pairs, key: [{"m_name": n, key: v} for n, v in sorted(pairs.items(), key=lambda p: p[0].lower())]
@@ -120,7 +131,7 @@ def layer_material(name, layer, work):
 
 def effect(children, work):
     import keyvalues3 as kv3
-    ref = value(read_resource(RAW / "abrams_gun.vmat_c")[2])["m_textureParams"][0]["m_pValue"]
+    ref = value(stock("abrams_gun.vmat_c")[2])["m_textureParams"][0]["m_pValue"]
     entries = []
     for child in children:
         flagged = copy.deepcopy(ref)
