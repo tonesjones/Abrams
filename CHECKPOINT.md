@@ -2,8 +2,8 @@
 
 ## 2026-12-21: fur version from the user's KH3 model
 
-`release/fur/Sully_Abrams_Fur.zip` has a new curled tail, a blue gun glow and blue firing effects,
-and is **not yet tested in game**.
+`release/fur/Sully_Abrams_Fur.zip` has a new pistol with a smoky blue glow, and is **not yet
+tested in game**.
 
 **Confirmed in game by the user (2026-12-21):** the build before the tail change, commit
 760a5f1, has good color and size. Its VPK SHA256 is
@@ -40,21 +40,24 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - The mouth is a fixed open smile, posed with the model's own jaw, lip and cheek bones
   (`JAW` and `SMILE` in `fit.py`). The bare lips are darkened to match the fur.
 - Hitboxes and camera anchors come from stock through `build_skin.py`, as before.
-- `tools/fur/gun.py` overrides three stock files. `abrams_gun.vmat_c` gets a blue self-glow, and
-  `bull_muzzle_flash.vpcf_c` and `bull_shotgun_tracer.vpcf_c` become short lists of Valve's own
-  effects (Seven's muzzle flash, the electric-bullet arcs, and Abrams' smoke, embers and bullet).
-  Players using the skin see these on every Abrams.
-- On 2026-12-20 the game no longer had the gun color and normal textures that the September
-  material names, so the package ships its own copies. File names in the current game can be
-  checked in SteamDatabase/GameTracking-Deadlock, `game/citadel/pak01_dir.txt`.
-- Open question: a screenshot from 2026-12-21 still shows the fur browner than the bare hands and
-  feet. It isn't known which build that was. If it was a build without the reversed tufts, the
-  reversed copies were not the cause. Next thing to try: `DoNotCastShadows` = 1 in the fur
-  material's `m_intAttributes`.
+- The pistol is an original design built by `tools/fur/gun_model.py` (needs `bpy`), painted by
+  `gun_textures.py` and given its material and effects by `gun.py`. It replaces all four
+  `gun_model` LODs: 14k triangles up close, 3k far away. Grip, trigger and bore sit where the
+  revolver's did. It has no cylinder or hinge, so nothing opens during the reload.
+- Firing effects: `bull_muzzle_flash.vpcf_c` and `bull_shotgun_tracer.vpcf_c` are replaced by
+  short lists of Valve's own effects (Seven's muzzle flash, the electric-bullet arcs, and
+  Abrams' smoke, embers and bullet). Players using the skin see these on every Abrams.
+- The smoky glow is the book's `abrams_ambient_book_glow` effect, mounted at two new weapon-bone
+  attachments. One starts as the hero's ambient particle, the other from `particle_cfg_list`,
+  so one still shows if the game ignores the other. This can't be previewed offline.
+- In game (2026-12-21, screenshot): fur color, curled tail and the earlier revolver's blue glow
+  all looked right. That build is commit "Add a blue gun glow and blue lightning firing effects".
+- File names in the current game can be checked in SteamDatabase/GameTracking-Deadlock,
+  `game/citadel/pak01_dir.txt`.
 
 Rebuild from the saved donor: `python tools/build_skin.py --skin fur`, plus `--game` after a
-patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py` and `compile.py`
-in `tools/fur/`, then `build_skin.py`.
+patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`
+and `compile.py` in `tools/fur/`, then `build_skin.py`.
 
 Still worth checking in game: crosshair clearance, frame rate in team fights, daylight, and
 the look at a distance.

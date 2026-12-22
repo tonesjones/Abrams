@@ -1,9 +1,8 @@
-"""Blue glow for Abrams' revolver, and blue lightning when it fires.
+"""Materials and effects for Abrams' new pistol (shape: gun_model.py, paint: gun_textures.py).
 
-Called by compile.py. The glow turns on the self-illumination that the stock head
-material already uses. The firing effects are short lists of Valve's own particle
-systems: Seven's electric muzzle flash and the electric-bullet arcs, plus Abrams'
-own smoke, embers and bullet.
+Called by compile.py. The glow uses the self-illumination that the stock head material
+already uses. All particle effects are short lists of Valve's own systems: Seven's electric
+muzzle flash, the electric-bullet arcs, and the smoky glow from Abrams' book.
 """
 import copy
 import struct
@@ -11,14 +10,23 @@ import struct
 import build_skin as B
 import etcpak
 import numpy as np
-from PIL import Image, ImageFilter
+import gun_textures
 from resource_io import Block, kv3_read_block, kv3_write_block, read_resource, write_resource
 
 DIR = "models/heroes_wip/abrams/materials/"
 RAW = B.ROOT / "vanilla_raw" / DIR
-PNG = B.ROOT / "vanilla_extract" / DIR
 GLOW = [0.08, 0.42, 1.0]
 STRENGTH = 3.0
+SMOKE = "particles/sully/gun_smoke_{}.vpcf"
+BOOK_GLOW = "particles/abilities/abrams/abrams_ambient_book_glow.vpcf"
+# Two smoke emitters along the pistol, in weapon-bone space (inches). build_skin.py adds the
+# attachments and starts the effects: one as the hero's ambient particle, one from the
+# model's own particle list, which is how the book's glow is started.
+HOOKS = {
+    "attachments": {"sully_gun_rear": [8.0, 0.0, 8.5], "sully_gun_front": [25.0, 0.0, 9.5]},
+    "ambient": [SMOKE.format("rear"), "sully_gun_rear"],
+    "listed": [SMOKE.format("front"), "preview"],
+}
 FX = "particles/weapon_fx/"
 EFFECTS = {
     FX + "bull/bull_muzzle_flash.vpcf": [
@@ -43,20 +51,6 @@ def to_bytes(version, blocks, work):
     return work.read_bytes()
 
 
-def glow_mask():
-    """Faint over the metal, strong along edges and engraved lines, none on the wooden grip."""
-    load = lambda n: Image.open(PNG / n).convert("RGB").resize((2048, 2048), Image.LANCZOS)
-    normal = np.asarray(load("abrams_gun_normal.png")).astype(float) / 255
-    metal = np.asarray(load("abrams_gun_3169bff9_metal.png")).astype(float)[..., 0] / 255
-    edge = sum(np.abs(np.gradient(normal[..., c], axis=a)) for c in (0, 1) for a in (0, 1))
-    edge = np.clip(edge / np.percentile(edge, 97), 0, 1)
-    soft = lambda a, r: np.asarray(Image.fromarray((a * 255).astype("u1")).filter(ImageFilter.GaussianBlur(r))) / 255
-    lines = np.clip(soft(edge, 2) * 1.3, 0, 1)
-    halo = np.clip(soft(edge, 14) * 1.2, 0, 1)
-    metal = soft(metal, 3)
-    return np.clip(metal * (.10 + .75 * lines + .35 * halo), 0, 1)
-
-
 def mask_texture(mask):
     template = (RAW / "abrams_head_emmisive_mask_png_1f8bb825.vtex_c").read_bytes()
     head = struct.unpack_from("<I", template)[0]
@@ -72,10 +66,11 @@ def mask_texture(mask):
     return template[:head] + payload
 
 
-def gun_material(textures, work):
+def gun_material(name, textures, work):
     _, version, blocks = read_resource(RAW / "abrams_gun.vmat_c")
     head = value(read_resource(RAW / "abrams_head.vmat_c")[2])
     data = value(blocks)
+    data["m_materialName"] = name
     pick = lambda group, name: copy.deepcopy(next(p for p in head[group] if p["m_name"] == name))
     for name in ("F_OVERRIDE_BLOOM_AMOUNT", "F_SELF_ILLUM"):
         data["m_intParams"].append(pick("m_intParams", name))
@@ -97,7 +92,7 @@ def gun_material(textures, work):
     return to_bytes(version, [Block(b.typ, new.get(b.typ, b.data)) for b in blocks], work)
 
 
-def effect(children, work):
+def effect(children, work, attachment=None):
     import keyvalues3 as kv3
     ref = value(read_resource(RAW / "abrams_gun.vmat_c")[2])["m_textureParams"][0]["m_pValue"]
     entries = []
@@ -105,19 +100,27 @@ def effect(children, work):
         flagged = copy.deepcopy(ref)
         flagged.value = child
         entries.append({"m_ChildRef": flagged})
+    config = {"m_name": "preview"}
+    if attachment:
+        config["m_drivers"] = [{"m_iControlPoint": 0, "m_iAttachType": "PATTACH_POINT_FOLLOW",
+                                "m_attachmentName": attachment, "m_vecOffset": [0.0, 0.0, 0.0],
+                                "m_angOffset": [0.0, 0.0, 0.0], "m_entityName": "self"}]
     data = {"_class": "CParticleSystemDefinition", "m_nBehaviorVersion": 12, "m_nMaxParticles": 1,
-            "m_nInitialParticles": 1, "m_controlPointConfigurations": [{"m_name": "preview"}], "m_Children": entries}
+            "m_nInitialParticles": 1, "m_controlPointConfigurations": [config], "m_Children": entries}
     refs = B.pack_references([(B.resource_id(c), c) for c in children])
     return to_bytes(1, [Block(b"RERL", refs), Block(b"DATA", kv3_write_block(data))], work)
 
 
-def add(assets, work):
-    # Deadlock has since replaced the colour and normal maps this material names, so ship them.
-    textures = {"g_tSelfIllumMask": DIR + "sully_gun_glow.vtex", "g_tColor": DIR + "sully_gun_color.vtex",
-                "g_tNormalRoughness": DIR + "sully_gun_normal.vtex"}
-    assets[textures["g_tSelfIllumMask"] + "_c"] = mask_texture(glow_mask())
-    assets[textures["g_tColor"] + "_c"] = (RAW / "abrams_gun_color_png_3169bff9.vtex_c").read_bytes()
-    assets[textures["g_tNormalRoughness"] + "_c"] = (RAW / "abrams_gun_normal_png_cb93dfa9.vtex_c").read_bytes()
-    assets[DIR + "abrams_gun.vmat_c"] = gun_material(textures, work)
+def add(assets, work, color, normal):
+    """color and normal are compile.py's texture writers: (name, RGBA or RGB arrays)."""
+    paint, metal, rough, glow = gun_textures.paint()
+    color("sully_gun", np.dstack([paint, metal]))
+    normal("sully_gun_n", rough)
+    assets[DIR + "sully_gun_glow.vtex_c"] = mask_texture(glow)
+    textures = {"g_tSelfIllumMask": DIR + "sully_gun_glow.vtex", "g_tColor": DIR + "sully_gun.vtex",
+                "g_tNormalRoughness": DIR + "sully_gun_n.vtex", "g_tAmbientOcclusion": DIR + "sully_fur_ao.vtex"}
+    assets[DIR + "sully_gun.vmat_c"] = gun_material(DIR + "sully_gun.vmat", textures, work)
     for name, children in EFFECTS.items():
         assets[name + "_c"] = effect(children, work)
+    for name, attachment in ((SMOKE.format("rear"), "sully_gun_rear"), (SMOKE.format("front"), "sully_gun_front")):
+        assets[name + "_c"] = effect([BOOK_GLOW], work, attachment)

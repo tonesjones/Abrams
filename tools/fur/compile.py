@@ -64,6 +64,15 @@ def pack(P,N,B_,W,U,F,local):
     v[:,:12]=P.astype('<f4').view('u1');v[:,12:16]=(U.clip(-1,1)*32767).round().astype('<i2').view('u1');v[:,16:20]=R.pack_frames(N,T,(s>0).astype(np.int64)).astype('<u4')[:,None].view('u1');v[:,20:24]=np.where(q>0,local[B_],0);v[:,24:28]=q
     return P,v,float(np.sqrt(np.linalg.norm(np.cross(e1,e2),axis=1).sum()/max(np.abs(det).sum(),1e-9)))
 def main():
+    import gun
+    def gun_color(name,rgba):
+        c=np.where(rgba<=.04045,rgba/12.92,((rgba+.055)/1.055)**2.4);c[...,3]=rgba[...,3]
+        fix=lambda a:np.dstack([np.where(a[...,:3]<=.0031308,a[...,:3]*12.92,1.055*np.maximum(a[...,:3],1e-9)**(1/2.4)-.055),a[...,3]])
+        vtex(name,tpl(A,'donor_body_png_8bbbaa17.vtex_c'),pyramid(c,lambda a:(fix(a)*255).round().clip(0,255).astype('u1')))
+    def gun_normal(name,rough):
+        flat=lambda a:(np.dstack([np.full(a.shape[:2],.50196),np.full(a.shape[:2],.50196),a[...,0],np.ones(a.shape[:2])])*255).round().astype('u1')
+        vtex(name,tpl(A,'donor_body_normal_png_138a7f39.vtex_c'),pyramid(rough[...,None],flat))
+    gun.add(assets,Path(S)/'tmp.bin',gun_color,gun_normal)
     M=np.load(S+'mesh.npz');names=[str(x) for x in M['names']];mesh=lambda k:[M[k+x] for x in'PNBWUF']
     for f in('skin','detail','fur'):color('sully_fur_'+f,f't_{f}.png')
     normal('sully_fur_skin_n',str(OUT/'source/body_base_nrm.png'),.86)
@@ -97,10 +106,13 @@ def main():
         for i in used:
             e=copy.deepcopy(known[names[i]]);I=np.array([float(x) for x in e['m_invBindPose']]).reshape(3,4);q=p[((bb==i)&(ww>1e-3)).any(1)]@I[:,:3].T+I[:,3];lo,hi=q.min(0),q.max(0);e['m_bbox']={'m_vecCenter':[float(x) for x in (lo+hi)/2],'m_vecSize':[float(x) for x in hi-lo]};e['m_flSphereRadius']=float(np.linalg.norm(q,axis=1).max());bl.append(e)
         md['m_skeleton']['m_bones']=bl;md['m_skeleton']['m_nBoneWeightCount']=4;ctrl['m_vertexBuffers']=vbs;ctrl['m_indexBuffers']=ibs;ctrl['m_toolsBuffers']=[];ctrl['m_nDataBlock']=add(b'MDAT',kv3_write_block(md));meshes.append({'mesh':ctrl,'bones':[names[i] for i in used],'hosts':hosts})
+    for i,(f,hosts) in enumerate((('gun',['gun_model']),('gun_far',[f'gun_model_lod{k}' for k in(1,2,3)]))):
+        z=np.load(S+f+'.npz');q=z['P'].astype(float);w=np.zeros((len(q),4));w[:,0]=1;bb=np.zeros((len(q),4),int);bb[:,0]=np.array([names.index(str(x)) for x in z['bones']])[z['B']];turn=lambda a:np.stack([a[:,1],-a[:,0],a[:,2]],1)
+        emit(f,hosts,[('sully_gun',(turn(q)*.0254,turn(z['N'].astype(float)),bb,w,z['U'].astype(float),z['F']))])
     det=[('sully_fur_detail',mesh('detail'))]
     emit('face',['abrams_face_model']+[f'abrams_face_model_lod{i}' for i in(1,2,3)],det)
     for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.1,3.2))):
         emit(f'body{i}',['abrams_model'+(f'_lod{i}' if i else '')],[('sully_fur_skin',mesh('skin'))]+[('sully_fur_fur',c) for c in chunks(furlod(fr,wd))])
-    add(b'CTRL',kv3_write_block({'materials':[DIR+f'sully_fur_{x}.vmat' for x in('skin','detail','fur')],'meshes':meshes}))
-    import gun;gun.add(assets,Path(S)/'tmp.bin');OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);B.write_vpk(OUT/'assets.vpk',assets);print('donor',(OUT/'donor.vmdl_c').stat().st_size,'assets',(OUT/'assets.vpk').stat().st_size)
+    add(b'CTRL',kv3_write_block({'materials':[DIR+f'sully_{x}.vmat' for x in('fur_skin','fur_detail','fur_fur','gun')],'meshes':meshes,'effects':gun.HOOKS}))
+    OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);B.write_vpk(OUT/'assets.vpk',assets);print('donor',(OUT/'donor.vmdl_c').stat().st_size,'assets',(OUT/'assets.vpk').stat().st_size)
 main()
