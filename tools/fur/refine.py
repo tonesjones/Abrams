@@ -108,6 +108,27 @@ def carry(points, weight, move):
     return np.einsum("vij,vj->vi", m[:, :3, :3], points) + m[:, :3, 3]
 
 
+def mouth_lining(detail, head):
+    """Add a dark wall behind the teeth. Without it, shoulder fur shows through the smile."""
+    across, up = np.meshgrid(np.linspace(-1, 1, 17), np.linspace(-1, 1, 9))
+    y, z = across.ravel() * 9.2, 98.4 + up.ravel() * 6.6
+    x = 7.0 + 9.3 * (1 - np.abs(across.ravel() * .98) ** 5) ** .5 - 1.0 * up.ravel() ** 2
+    p, i = np.stack([x, y, z], 1), np.arange(9 * 17).reshape(9, 17)
+    a, b, c, d = (q.ravel() for q in (i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]))
+    f = np.r_[np.c_[a, b, c], np.c_[a, c, d]]
+    n = np.zeros_like(p)
+    face = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    if face[:, 0].mean() < 0:
+        f, face = f[:, ::-1], -face
+    for k in range(3):
+        np.add.at(n, f[:, k], face)
+    # the empty quarter of the detail texture, painted by polish.py
+    uv = np.stack([.75 + .22 * across.ravel(), .75 - .22 * up.ravel()], 1)
+    bones, weights = np.full((len(p), 4), head), np.tile([1.0, 0, 0, 0], (len(p), 1))
+    new = [p, unit(n), bones, weights, uv, f + len(detail[0])]
+    return [np.concatenate([old, add]) for old, add in zip(detail, new)]
+
+
 def bare_spots(skin, fur, fur_weight, names, rng, moves):
     """Evenly spread points on neck, shoulder and torso skin that shows bare in any of the poses.
 
@@ -159,6 +180,7 @@ def refine(skin, detail, fur, horns):
     names, count = body.names, len(body.names)
     # look the skin up on the shape before it changes: the thicker arms come close to the flanks
     before, old = Skin(skin[0], skin[1], skin[2], skin[3], skin[5], count), fur[0].reshape(-1, 9, 3)
+    detail = mouth_lining(detail, names.index("head"))
     moved = [[rebalance(m[0], m[2], m[3], body), *m[1:]] for m in (skin, detail, fur, *horns)]
     skin, detail, fur, horns = moved[0], moved[1], moved[2], moved[3:]
     surface = Skin(skin[0], skin[1], skin[2], skin[3], skin[5], count)
@@ -210,6 +232,18 @@ def refine(skin, detail, fur, horns):
     faces = np.r_[faces, np.tile(CARD_FACES, (len(spots), 1, 1))]
     weight = np.r_[weight, sw]
 
+    # with the gun arm raised, some shoulder tufts reach into the corner of his mouth
+    head = names.index("head")
+    local = carry(carry(p.reshape(-1, 3), np.repeat(weight, 9, 0), moves[0]),
+                  np.eye(count)[np.full(len(p) * 9, head)], np.linalg.inv(moves[0])).reshape(-1, 9, 3)
+    side = np.abs(local[..., 1])
+    wall = 7.0 + 9.3 * (1 - np.minimum(side / 9.2 * .98, 1) ** 5) ** .5 - 1.0   # mouth_lining's shape
+    inside = ((local[..., 0] > wall) & (local[..., 0] < 18.5) & (side > 3) & (side < 9.2)
+              & (local[..., 2] > 94) & (local[..., 2] < 104.5)).any(1) & (weight[:, head] < .5)
+    base = p[inside, :2].mean(1, keepdims=True)
+    p[inside] = base + (p[inside] - base) * [[[.5]]]
+    print(f"  shortened {inside.sum()} tufts that reached into the mouth")
+
     # One set of weights per tuft: it turns with the skin at its root and can no longer fold.
     top = np.argsort(-weight, 1)[:, :4]
     w = np.take_along_axis(weight, top, 1).astype(float)
@@ -225,11 +259,11 @@ def refine(skin, detail, fur, horns):
     return skin, detail, fur, horns
 
 
-def saved_meshes(path):
+def saved_meshes(path, refined=False):
     """Every mesh of a saved donor as (name, stock meshes it replaces, [(material, mesh), ...])."""
     blocks, index = read_resource(path)[2], {n: i for i, n in enumerate(Abrams().names)}
     recipe = B.block_value(blocks, b"CTRL")
-    if recipe.get("refined"):
+    if recipe.get("refined") and not refined:
         raise SystemExit(f"{path} is already refined; restore the unrefined one from git first")
     for entry in recipe["meshes"]:
         mesh, parts = entry["mesh"], []

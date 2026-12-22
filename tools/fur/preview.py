@@ -3,7 +3,7 @@
     pip install bpy numba etcpak keyvalues3 meshoptimizer numpy pillow scipy
     python tools/fur/preview.py check
     python tools/fur/preview.py draw out.png idle:.3:quarter:body bind:0:front:head
-    python tools/fur/preview.py closeup out.png [clip:time:degrees ...]
+    python tools/fur/preview.py closeup out.png [clip:time:degrees[:height] ...]
 
 `closeup` uses a near perspective camera and any of Abrams' 300 clips (see clips.py); by default it
 draws `ui_pose`, the closest match to the match summary screen. It needs no Blender.
@@ -83,20 +83,37 @@ def check():
               f"{away:6.2%} faces against their normals  weights {w.sum(1).min():.2f}")
 
 
-def texture(files, material):
-    """Colour (linear) with alpha, decoded from the packed BC7 texture."""
+def decode(files, name):
+    """The largest level of a packed BC7 texture, as 8-bit RGBA."""
     from PIL import Image
-    if material + "_c" not in files:
-        return np.full((1, 1, 4), .2, "f4")
-    data = kv3_read_block(next(b.data for b in resource(files[material + "_c"]()) if b.typ == b"DATA")).value
-    name = str(next(t["m_pValue"].value for t in data["m_textureParams"] if t["m_name"] == "g_tColor"))
     raw = files[name + "_c"]()
     head = next(b.data for b in resource(raw[:struct.unpack_from("<I", raw)[0]]) if b.typ == b"DATA")
     w, h = struct.unpack_from("<HH", head, 20)
     dds = (b"DDS " + struct.pack("<7I", 124, 0x81007, h, w, w * h, 0, 1) + bytes(44)
            + struct.pack("<2I4s5I", 32, 4, b"DX10", 0, 0, 0, 0, 0) + struct.pack("<5I", 0x1000, 0, 0, 0, 0)
            + struct.pack("<5I", 98, 3, 0, 1, 0))           # 98 is BC7
-    a = np.asarray(Image.open(io.BytesIO(dds + raw[-w * h:])).convert("RGBA")) / 255.0
+    return np.asarray(Image.open(io.BytesIO(dds + raw[-w * h:])).convert("RGBA"))
+
+
+def unpack_normal(a):
+    """Tangent-space normal and roughness, the way pbr.slang reads them."""
+    x, y = a[..., 0] / 255.0 + a[..., 1] / 255.0 - 1.00392, a[..., 0] / 255.0 - a[..., 1] / 255.0
+    n = np.dstack([x, y, 1 - np.abs(x) - np.abs(y)])
+    return np.dstack([n / np.linalg.norm(n, axis=2, keepdims=True), a[..., 2] / 255.0])
+
+
+def texture(files, material, slot="g_tColor"):
+    """Colour (linear) with alpha, or the unpacked normal map, from a packed material."""
+    if material + "_c" not in files:
+        return np.full((1, 1, 4), .2, "f4") if slot == "g_tColor" else np.array([[[0, 0, 1, .8]]], "f4")
+    data = kv3_read_block(next(b.data for b in resource(files[material + "_c"]()) if b.typ == b"DATA")).value
+    name = str(next(t["m_pValue"].value for t in data["m_textureParams"] if t["m_name"] == slot))
+    if slot != "g_tColor":
+        try:
+            return unpack_normal(decode(files, name)).astype("f4")
+        except Exception:                                  # the tiny flat normal map is not BC7
+            return np.array([[[0, 0, 1, .8]]], "f4")
+    a = decode(files, name) / 255.0
     a[..., :3] **= 2.2
     return a.astype("f4")
 
@@ -240,18 +257,82 @@ def draw(out, shots, size=960):
     sheet.save(out)
 
 
+def lit_rasteriser():
+    """Like rasteriser(), with normal maps and highlights. Perspective: P holds 1 / depth."""
+    import numba
+
+    @numba.njit(cache=True)
+    def fill(P, X, F, N, U, T, M, Z, C, L, S, eye):
+        H, W = Z.shape
+        h, w = T.shape[:2]
+        mh, mw = M.shape[:2]
+        for q in range(len(F)):
+            a, b, c = F[q]
+            ax, ay, az = P[a]
+            bx, by, bz = P[b]
+            cx, cy, cz = P[c]
+            A = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+            if A >= -1e-9:
+                continue
+            e1, e2, d1, d2 = X[b] - X[a], X[c] - X[a], U[b] - U[a], U[c] - U[a]
+            det = d1[0] * d2[1] - d2[0] * d1[1]
+            tu, tv = np.zeros(3), np.zeros(3)
+            if abs(det) > 1e-12:
+                tu, tv = (e1 * d2[1] - e2 * d1[1]) / det, (e2 * d1[0] - e1 * d2[0]) / det
+                tu /= np.sqrt((tu * tu).sum()) + 1e-9
+                tv /= np.sqrt((tv * tv).sum()) + 1e-9
+            for y in range(max(0, int(min(ay, by, cy))), min(H - 1, int(max(ay, by, cy)) + 1) + 1):
+                for x in range(max(0, int(min(ax, bx, cx))), min(W - 1, int(max(ax, bx, cx)) + 1) + 1):
+                    px, py = x + .5, y + .5
+                    u = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / A
+                    v = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / A
+                    t = 1 - u - v
+                    if u < 0 or v < 0 or t < 0:
+                        continue
+                    z = u * az + v * bz + t * cz
+                    if z <= Z[y, x]:
+                        continue
+                    Z[y, x] = z
+                    u, v, t = u * az / z, v * bz / z, t * cz / z
+                    n = u * N[a] + v * N[b] + t * N[c]
+                    n = n / (np.sqrt((n * n).sum()) + 1e-9)
+                    s = u * U[a] + v * U[b] + t * U[c]
+                    m = M[int(s[1] % 1.0 * mh) % mh, int(s[0] % 1.0 * mw) % mw]
+                    n = n + (tu * m[0] + tv * m[1]) / max(m[2], .1)
+                    n = n / np.sqrt((n * n).sum())
+                    texel = T[int(s[1] % 1.0 * h) % h, int(s[0] % 1.0 * w) % w]
+                    view = eye - (u * X[a] + v * X[b] + t * X[c])
+                    view = view / np.sqrt((view * view).sum())
+                    r4 = max(m[3], .05) ** 4
+                    for i in range(3):
+                        C[y, x, i] = texel[i] * (.42 + .15 * max(0.0, (n * view).sum()))
+                    for k in range(len(L)):
+                        d = max(0.0, (n * L[k]).sum())
+                        half = view + L[k]
+                        half = half / np.sqrt((half * half).sum())
+                        g = max(0.0, (n * half).sum()) ** 2 * (r4 - 1) + 1
+                        spec = .04 * r4 / (4 * g * g * max(.15, (view * half).sum()) ** 2 * (4 * np.sqrt(r4) + 2)) * 4
+                        for i in range(3):
+                            C[y, x, i] += S[k, i] * d * (texel[i] + min(spec, 6.0))
+    return fill
+
+
 def closeup(out, shots=("ui_pose:0:65", "ui_pose:0:115"), width=1200, height=1000, distance=62, focal=1000):
-    """Near perspective views aimed at the neck. Degrees: 0 is his front, 90 his left."""
+    """Near perspective views with gloss and normal maps, aimed at the neck unless a shot adds a
+    height in inches: clip:time:degrees:height. Degrees: 0 is his front, 90 his left."""
     from PIL import Image
     from clips import Abrams
-    files, body, fill = B.read_vpk(VPK), Abrams(), rasteriser()
+    files, body, fill = B.read_vpk(VPK), Abrams(), lit_rasteriser()
     parts = [m for m in meshes(files) if "lod" not in m[0] and "glow_" not in m[1]]
     maps = {m: texture(files, m) for m in {p[1] for p in parts}}
+    relief = {m: texture(files, m, "g_tNormalRoughness") for m in maps}
+    colours = np.array([[.75, .72, .66], [.30, .36, .45]])
     sheet = Image.new("RGB", (width * len(shots), height))
     for i, shot in enumerate(shots):
-        clip, time, angle = shot.split(":")
+        clip, time, angle, *raise_ = shot.split(":")
         world = body.pose(clip, float(time))
         move, target = world @ np.linalg.inv(body.bind), world[body.names.index("neck_0")][:3, 3]
+        target = target + [0, 0, float(raise_[0]) if raise_ else 0]
         a = np.radians(float(angle))
         back = np.array([np.cos(a), np.sin(a), -.05])
         eye, back = target + back * distance, back / np.linalg.norm(back)
@@ -269,7 +350,7 @@ def closeup(out, shots=("ui_pose:0:65", "ui_pose:0:115"), width=1200, height=100
             f = f[(z[f] > 2).all(1)].astype(np.int64)
             z = np.maximum(z, .5)
             screen = np.stack([q @ right / z * focal + width / 2, height / 2 - q @ up / z * focal, 1 / z], 1)
-            fill(screen, f, n, uv, maps[material], depth, image, *lights, back, False, 1.0, 0.0, 0.0, 0.0)
+            fill(screen, q, f, n, uv, maps[material], relief[material], depth, image, np.array(lights), colours, np.zeros(3))
         image = np.clip(image / (1 + .18 * image), 0, 1) ** (1 / 2.2)
         sheet.paste(Image.fromarray((image * 255).astype("u1")), (width * i, 0))
     sheet.save(out)

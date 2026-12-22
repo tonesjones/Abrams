@@ -2,15 +2,16 @@
 
 ## Newest build, not yet tested in game (2026-12-22)
 
-`release/fur/Sully_Abrams_Fur.zip` now holds the match summary screen fix described below.
+`release/fur/Sully_Abrams_Fur.zip` holds the match summary screen fix and the
+polish pass, both described below. The fix without the polish is in commit `1b5fc2c`.
 
-- VPK SHA256: `baf3598fddcab0de60ee924096b23d416dd1cc839f8732016d2ff0bb00213382`
-- Zip SHA256: `b92cb983cd99408c3621cac719e40b18af0bc8b232c7e7f749a73e9f3dd6e6ac`
+- VPK SHA256: `15fac3e675d9d8cd238a45e35489955422825d64cee7417418f76fd555e2ad14`
+- Zip SHA256: `112e80e6c4123e8fa6beb1972103d4ca4ab1c326dde8ec78bcd2bae2019788c1`
 
 ## Stable version (2026-12-22)
 
 The version the user approved in game is in commit `947c7d4`. To get it back:
-`git checkout 947c7d4 -- release/fur/Sully_Abrams_Fur.zip model_work/fur/donor.vmdl_c`.
+`git checkout 947c7d4 -- release/fur/Sully_Abrams_Fur.zip model_work/fur model_work/templates.vpk`.
 
 - VPK SHA256: `ac3801b9938f43f5387219a1459dd1435d4973cb47deda3a1de613b2988b0c31`
 - Zip SHA256: `75a8550b80002bfc3bb1221e824f8a89c516dc8aa7904dcfdc7e69bb739a5a24`
@@ -44,13 +45,30 @@ pistol still fills the left of the frame, because the camera is close to it.
 `refine.py` refuses to run twice. To change its settings, first restore the unrefined
 `model_work/fur/donor.vmdl_c` from commit `947c7d4`.
 
+## Polish pass
+
+- `polish.py`: strand normal map for the fur, brighter irises with a painted catchlight, and gloss for
+  the eyes, teeth, nose, claws and horns. Like `refine.py`, it runs once; restore
+  `model_work/fur/assets.vpk` from `947c7d4` before running it again.
+- `mouth_lining` in `refine.py`: a dark wall behind the teeth, so shoulder fur no longer shows through.
+  A trace can still show at one mouth corner in `ui_pose`. Deleting those tufts instead left the
+  shoulder bald in idle.
+- `tools/portraits.py`: every black pixel in the five portraits was transparent (pupils, mouth, neck).
+  Only the background is now. It also makes the map icon `bull_mm_psd`, which was still stock Abrams.
+  `bull_sm_psd_19f8ca40` is still stock: its color encoding is not understood.
+- `preview.py closeup` draws gloss and normal maps. Its lighting is a guess, not Deadlock's.
+
+To check in game: (1) summary screen, (2) proportions in play, (3) eyes, nose and teeth up close,
+(4) fur texture near and far, for shimmer, (5) map icon, (6) portraits in hero select and the top bar,
+(7) frame rate.
+
 ## Rebuild from the source model
 
 The KH3 download is not in git. Unpack its inner `source/sulley.zip` into
 `model_work/fur/source/`, install `requirements.txt`, then run, in `tools/fur/`:
 `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`, `glow_shells.py`, `compile.py`. Finish with
 `python tools/build_skin.py --skin fur` and `python tools/fur/preview.py check`. `compile.py` applies
-`refine.py` itself; that route has not been run since the change, for lack of the source model.
+`refine.py` and `polish.py` itself; that route has not been run since the change, for lack of the source model.
 
 Do not pipe `fit.py` or `refine.py` into `head`: they save at the end, and a closed pipe stops them first.
 

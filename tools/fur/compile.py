@@ -130,5 +130,6 @@ def main():
         guns.append((f,hosts,[('sully_gun',[q,z['N'].astype(float),bb,w,z['U'].astype(float),z['F']])]+layers('gun')))
     glow=layers('horn');skin,detail,fur,horns=refine(mesh('skin'),mesh('detail'),mesh('fur'),[m for _,m in glow])
     write_donor(guns,skin,detail,fur,[(n,m) for(n,_),m in zip(glow,horns)])
+    import polish;polish.polish(assets,skin)
     B.write_vpk(OUT/'assets.vpk',assets);print('assets',(OUT/'assets.vpk').stat().st_size)
 if __name__=='__main__':main()
