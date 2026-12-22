@@ -1,44 +1,12 @@
-# Reinstallable third-party (CSDK, Blender, compiler copies) — multi-GB
-/tools/Reduced_CSDK_12/
-/tools/Reduced_CSDK_12.zip
-/tools/blender-install/
-/tools/compiler_gamebin/
-/tools/compiler_live/
-/tools/compiler_noparticles/
-/tools/compiler_sandbox/
-/tools/s2v-cli/
-/tools/Source2Viewer.exe
-/tools/cli-windows-x64.zip
-/tools/_dll_bak/
-
-# 800MB Blender scenes: attached to the GitHub Release, not regular git
-*.blend
-*.blend1
-
-# Oversize stock extracts (rebuild with Source2Viewer)
-/model_work/abrams_export/models/heroes_wip/abrams/abrams.gltf
-/model_work/abrams_export/models/heroes_wip/abrams/abrams.bin
-/model_work/vmdl_src/
-
-# Leftover / disabled paks
-/disabled_vpks/
-/extracted/pak68_dir.vpk
-/coatless_abrams_feb_26.zip
-
-# Build / cache
 __pycache__/
 *.pyc
+*.blend
+*.blend1
+.venv/
 
-# Failed C# VRF experiments (working splice is Python)
-/tools/SpliceHost/bin/
-/tools/SpliceHost/obj/
-/tools/PatchAnimRefs/
+# The KH3 download and what is extracted from it
+model_work/fur/source/
+model_work/fur/work/
 
-# Regenerable Source2Viewer dumps of the spliced host
-/model_work/abrams_spliced.bin
-/model_work/abrams_spliced.gltf
-/model_work/abrams_spliced_physics.bin
-/model_work/abrams_spliced_physics.gltf
-
-# Primitive-head Blender backups (~800 MB each)
-*.bak_pre_import
+# build_skin.py writes these next to the zip that holds the same file
+release/*/pak69_dir.vpk
