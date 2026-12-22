@@ -31,9 +31,9 @@ def paint():
     metal = np.maximum(metal, wear[..., 0])
     rough = np.clip(rough + .018 * brushed * (ident <= 1) - .08 * wear[..., 0], .12, .9)
     colour = colour * (.45 + .55 * ao[..., None])
-    # glow: full on the core and rail lights, a faint trace along edges
+    # glow: full on the core and rail lights, wide lines along edges, a hint over the metal
     core = (ident == 3).astype(float)
-    glow = np.clip(core + .022 * edge * (ident <= 1), 0, 1)
+    glow = np.clip(core + (.030 + .30 * gaussian_filter(edge, 5) + .16 * edge) * (ident <= 1), 0, 1)
     return np.clip(colour, 0, 1), np.clip(metal, 0, 1), rough, glow
 
 

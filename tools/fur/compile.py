@@ -61,7 +61,7 @@ def pack(P,N,B_,W,U,F,local):
     for k in range(3):np.add.at(T,F[:,k],ft);np.add.at(s,F[:,k],det)
     T-=N*(T*N).sum(1,keepdims=True);l=np.linalg.norm(T,axis=1);alt=np.cross(N,np.where(abs(N[:,2:])<.9,[[0,0,1.]],[[1.,0,0]]));alt/=np.linalg.norm(alt,axis=1,keepdims=True);T=np.where((l>1e-9)[:,None],T/np.maximum(l,1e-12)[:,None],alt)
     q=np.floor(W/W.sum(1,keepdims=True)*255).astype(int);q[np.arange(len(q)),W.argmax(1)]+=255-q.sum(1);v=np.zeros((len(P),28),'u1')
-    v[:,:12]=P.astype('<f4').view('u1');v[:,12:16]=(U.clip(-1,1)*32767).round().astype('<i2').view('u1');v[:,16:20]=R.pack_frames(N,T,(s>0).astype(np.int64)).astype('<u4')[:,None].view('u1');v[:,20:24]=np.where(q>0,local[B_],0);v[:,24:28]=q
+    v[:,:12]=P.astype('<f4').view('u1');v[:,12:16]=(U.astype('<f2') if abs(U).max()>1 else (U*32767).round().astype('<i2')).copy().view('u1');v[:,16:20]=R.pack_frames(N,T,(s>0).astype(np.int64)).astype('<u4')[:,None].view('u1');v[:,20:24]=np.where(q>0,local[B_],0);v[:,24:28]=q
     return P,v,float(np.sqrt(np.linalg.norm(np.cross(e1,e2),axis=1).sum()/max(np.abs(det).sum(),1e-9)))
 def main():
     import gun
@@ -99,20 +99,28 @@ def main():
         for k,(mat,m) in enumerate(parts):
             p,v,den=pack(*m,local);f=m[5]
             assert len(p)<65536;c=copy.deepcopy(call);c['m_flUvDensity']=den;c['m_nVertexCount']=len(p);c['m_nIndexCount']=f.size;c['m_indexBuffer']['m_hBuffer']=k;c['m_vertexBuffers'][0]['m_hBuffer']=k;c['m_material'].value=DIR+mat+'.vmat';o['m_drawCalls'].append(c)
-            x=copy.deepcopy(ctrl['m_vertexBuffers'][0]);x['m_nElementCount']=len(p);e=R.encode_vertices(v,fv);x['m_nBlockIndex']=add(b'MVTX',e);assert (R.decode_vertices(out,x)==v).all();vbs.append(x)
+            x=copy.deepcopy(ctrl['m_vertexBuffers'][0]);x['m_nElementCount']=len(p);x['m_inputLayoutFields'][1]['m_Format']=34 if abs(m[4]).max()>1 else 37;e=R.encode_vertices(v,fv);x['m_nBlockIndex']=add(b'MVTX',e);assert (R.decode_vertices(out,x)==v).all();vbs.append(x)
             y=copy.deepcopy(ctrl['m_indexBuffers'][0]);y['m_nElementCount']=f.size;y['m_nBlockIndex']=add(b'MIDX',enc_index(f));g=R.decode_indices(out,y).reshape(-1,3);canon=lambda t:np.sort([tuple(np.roll(r,-r.argmin())) for r in t[:200]],0);assert (canon(g)==canon(f)).all();ibs.append(y);allP.append(p);allB.append((m[2],m[3]))
             print(f'  {name:9} {mat:17} v {len(p):6} t {len(f):6} uvd {den:.0f}')
         p=np.concatenate(allP);bb=np.concatenate([b for b,_ in allB]);ww=np.concatenate([w for _,w in allB]);o['m_vMinBounds']=[float(x) for x in p.min(0)];o['m_vMaxBounds']=[float(x) for x in p.max(0)];bl=[]
         for i in used:
             e=copy.deepcopy(known[names[i]]);I=np.array([float(x) for x in e['m_invBindPose']]).reshape(3,4);q=p[((bb==i)&(ww>1e-3)).any(1)]@I[:,:3].T+I[:,3];lo,hi=q.min(0),q.max(0);e['m_bbox']={'m_vecCenter':[float(x) for x in (lo+hi)/2],'m_vecSize':[float(x) for x in hi-lo]};e['m_flSphereRadius']=float(np.linalg.norm(q,axis=1).max());bl.append(e)
         md['m_skeleton']['m_bones']=bl;md['m_skeleton']['m_nBoneWeightCount']=4;ctrl['m_vertexBuffers']=vbs;ctrl['m_indexBuffers']=ibs;ctrl['m_toolsBuffers']=[];ctrl['m_nDataBlock']=add(b'MDAT',kv3_write_block(md));meshes.append({'mesh':ctrl,'bones':[names[i] for i in used],'hosts':hosts})
+    shells=np.load(S+'shells.npz')
+    def layers(what):
+        out=[];on=names.index('weapon' if what=='gun' else 'head')
+        for l in('rim','arcs','smoke'):
+            p,n,u,f=[shells[f'{what}_{l}_{k}'] for k in'PNUF'];p=p.astype(float);n=n.astype(float)
+            if what=='gun':p,n=np.stack([p[:,1],-p[:,0],p[:,2]],1)*.0254,np.stack([n[:,1],-n[:,0],n[:,2]],1)
+            w=np.zeros((len(p),4));w[:,0]=1;out.append(('sully_glow_'+l,(p,n,np.full((len(p),4),on),w,u.astype(float),f)))
+        return out
     for i,(f,hosts) in enumerate((('gun',['gun_model']),('gun_far',[f'gun_model_lod{k}' for k in(1,2,3)]))):
         z=np.load(S+f+'.npz');q=z['P'].astype(float);w=np.zeros((len(q),4));w[:,0]=1;bb=np.zeros((len(q),4),int);bb[:,0]=np.array([names.index(str(x)) for x in z['bones']])[z['B']];turn=lambda a:np.stack([a[:,1],-a[:,0],a[:,2]],1)
-        emit(f,hosts,[('sully_gun',(turn(q)*.0254,turn(z['N'].astype(float)),bb,w,z['U'].astype(float),z['F']))])
-    det=[('sully_fur_detail',mesh('detail'))]
+        emit(f,hosts,[('sully_gun',(turn(q)*.0254,turn(z['N'].astype(float)),bb,w,z['U'].astype(float),z['F']))]+layers('gun'))
+    det=[('sully_fur_detail',mesh('detail'))]+layers('horn')
     emit('face',['abrams_face_model']+[f'abrams_face_model_lod{i}' for i in(1,2,3)],det)
     for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.1,3.2))):
         emit(f'body{i}',['abrams_model'+(f'_lod{i}' if i else '')],[('sully_fur_skin',mesh('skin'))]+[('sully_fur_fur',c) for c in chunks(furlod(fr,wd))])
-    add(b'CTRL',kv3_write_block({'materials':[DIR+f'sully_{x}.vmat' for x in('fur_skin','fur_detail','fur_fur','gun')],'meshes':meshes,'effects':gun.HOOKS}))
+    add(b'CTRL',kv3_write_block({'materials':[DIR+f'sully_{x}.vmat' for x in('fur_skin','fur_detail','fur_fur','gun','glow_rim','glow_arcs','glow_smoke')],'meshes':meshes}))
     OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);B.write_vpk(OUT/'assets.vpk',assets);print('donor',(OUT/'donor.vmdl_c').stat().st_size,'assets',(OUT/'assets.vpk').stat().st_size)
 main()

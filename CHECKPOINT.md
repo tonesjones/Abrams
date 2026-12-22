@@ -2,8 +2,8 @@
 
 ## 2026-12-21: fur version from the user's KH3 model
 
-`release/fur/Sully_Abrams_Fur.zip` has a new pistol with a smoky blue glow, and is **not yet
-tested in game**.
+`release/fur/Sully_Abrams_Fur.zip` has layered blue glows on the pistol and horns, and is
+**not yet tested in game**.
 
 **Confirmed in game by the user (2026-12-21):** the build before the tail change, commit
 760a5f1, has good color and size. Its VPK SHA256 is
@@ -47,17 +47,24 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - Firing effects: `bull_muzzle_flash.vpcf_c` and `bull_shotgun_tracer.vpcf_c` are replaced by
   short lists of Valve's own effects (Seven's muzzle flash, the electric-bullet arcs, and
   Abrams' smoke, embers and bullet). Players using the skin see these on every Abrams.
-- The smoky glow is the book's `abrams_ambient_book_glow` effect, mounted at two new weapon-bone
-  attachments. One starts as the hero's ambient particle, the other from `particle_cfg_list`,
-  so one still shows if the game ignores the other. This can't be previewed offline.
+- The blue glow is geometry, not particles: three additive layers around the pistol and the
+  horns (`glow_shells.py`, `glow_textures.py`, `LAYERS` in `gun.py`) for the rim, crackling
+  veins and drifting smoke. Scrolling is done by the material, so it always runs.
+- Tried and removed: starting the book's `abrams_ambient_book_glow` particle from the model's
+  `m_hAmbientParticle` and `particle_cfg_list`. The user's video of 2026-12-22 showed no smoke.
+- The pistol's first glow failed in game because the lit strips were too thin to read at normal
+  distance. Glowing areas need to be wide.
+- Deadlock's hero shader is readable: `pbr.slang` in SteamDatabase/GameTracking-Deadlock, under
+  `game/citadel/shaders_vulkan_dir/shaders/vfx/`. It lists every feature and parameter. With
+  `F_TRANSLUCENT` or `F_ALPHA_TEST`, opacity is the alpha channel of `g_tColor`.
 - In game (2026-12-21, screenshot): fur color, curled tail and the earlier revolver's blue glow
   all looked right. That build is commit "Add a blue gun glow and blue lightning firing effects".
 - File names in the current game can be checked in SteamDatabase/GameTracking-Deadlock,
   `game/citadel/pak01_dir.txt`.
 
 Rebuild from the saved donor: `python tools/build_skin.py --skin fur`, plus `--game` after a
-patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`
-and `compile.py` in `tools/fur/`, then `build_skin.py`.
+patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`,
+`glow_shells.py` and `compile.py` in `tools/fur/`, then `build_skin.py`.
 
 Still worth checking in game: crosshair clearance, frame rate in team fights, daylight, and
 the look at a distance.

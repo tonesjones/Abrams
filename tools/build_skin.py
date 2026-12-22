@@ -174,42 +174,6 @@ def update_root_attachments(attachments, root):
     return count
 
 
-def add_effects(effects, data, stock_rigging, skeleton):
-    """Mount extra particle effects: attachments on the weapon bone, then entries that start them."""
-    bone, index = [0.0, 0.0, 0.0, 1.0], skeleton["m_boneName"].index("weapon")
-    while index >= 0:  # bind rotation of the weapon bone in model space
-        bone = rotate([float(v) for v in skeleton["m_boneRotParent"][index]], bone)
-        index = skeleton["m_nParent"][index]
-    unturn = [-bone[0], -bone[1], -bone[2], bone[3]]
-    for rig in stock_rigging.values():
-        listed = rig["m_attachments"]
-        template = next(a for a in listed if a["key"] == "muzzle_fx")
-        for name, offset in effects["attachments"].items():
-            entry = copy.deepcopy(template)
-            entry["key"] = entry["value"]["m_name"] = name
-            entry["value"]["m_influenceNames"][0] = "weapon"
-            entry["value"]["m_vInfluenceOffsets"][0] = rotate(rotate(unturn, offset + [0.0]), bone)[:3]
-            entry["value"]["m_vInfluenceRotations"][0] = unturn
-            listed.append(entry)
-    info = data["m_modelInfo"]
-    text = info["m_keyValueText"]
-    particle, attachment = effects["ambient"]
-    listed_particle, config = effects["listed"]
-    edits = [('m_hAmbientParticle = resource_name:""', f'm_hAmbientParticle = resource_name:"{particle}"'),
-             ("m_vecAmbientParticleSettings = [  ]",
-              'm_vecAmbientParticleSettings = [ { m_nCP = 0 m_eAttachmentType = "PATTACH_POINT_FOLLOW" '
-              f'm_strAttachmentName = "{attachment}" }}, ]'),
-             ("particle_cfg_list = \n\t[\n",
-              "particle_cfg_list = \n\t[\n\t\t{\n\t\t\tname = resource:\"" + listed_particle
-              + "\"\n\t\t\tconfig = \"" + config + "\"\n\t\t},\n")]
-    for old, new in edits:
-        if text.count(old) != 1:
-            raise SystemExit(f"model keyvalues changed: expected one {old!r}")
-        text = text.replace(old, new)
-    info["m_keyValueText"] = text
-    return [particle, listed_particle]
-
-
 def splice(host_path, donor_path, out_path):
     _, version, host = read_resource(host_path)
     _, _, donor = read_resource(donor_path)
@@ -232,14 +196,6 @@ def splice(host_path, donor_path, out_path):
             host[index] = Block(b"MDAT", kv3_write_block(mdat))
         stock_rigging[mesh["m_Name"]] = {k: mdat[k] for k in ("m_attachments", "m_hitboxsets")}
     print(f"camera anchors: {converted} converted per mesh" if converted else "camera anchors: already current")
-
-    extra = []
-    if "effects" in recipe:
-        extra = add_effects(recipe["effects"], data, stock_rigging, skeleton)
-        for mesh in ctrl["embedded_meshes"]:  # stock lists every attachment on every mesh
-            mdat = kv3_read_block(host[mesh["m_nDataBlock"]].data).value
-            mdat["m_attachments"] = stock_rigging[mesh["m_Name"]]["m_attachments"]
-            host[mesh["m_nDataBlock"]] = Block(b"MDAT", kv3_write_block(mdat))
 
     base = len(host)
     host += [b for b in donor if b.typ != b"CTRL"]
@@ -277,7 +233,7 @@ def splice(host_path, donor_path, out_path):
         raise SystemExit(f"stock mesh names changed; only found {replaced}")
     data["m_remappingTable"], data["m_remappingTableStarts"] = new_table, new_starts
     materials = recipe.get("materials") or [recipe["material"]]
-    refs += [(resource_id(m), m) for m in materials + extra]
+    refs += [(resource_id(m), m) for m in materials]
 
     rewritten = {b"CTRL": kv3_write_block(ctrl), b"DATA": kv3_write_block(data), b"RERL": pack_references(refs)}
     host = [Block(b.typ, rewritten[b.typ]) if b.typ in rewritten else b for b in host]
