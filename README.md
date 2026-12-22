@@ -35,6 +35,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/` | Makes the fur skin's meshes, textures, pistol and glow |
 | `tools/fur/refine.py` | Tidies the fur for close-ups and sets the head and arm proportions |
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
+| `tools/scenes.py` | Moves the cameras of the match summary tile and the loading screen |
 | `tools/portraits.py` | Repairs the portraits' cut-outs and makes the map icon |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
@@ -42,6 +43,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `model_work/fur/` | Saved meshes and materials for the fur skin |
 | `model_work/repaired/`, `import_head/`, `fullbody/accepted_baseline/` | Smooth skin: saved mesh, source GLB, September fit |
 | `model_work/fullbody/stock/` | Stock Abrams, and his clips for previews |
+| `model_work/scenes/` | Stock copies of those two scenes |
 | `model_work/templates.vpk` | Hero portraits, and compiled files whose formats the build copies |
 | `release/fur/`, `release/repaired/` | Finished zips and previews |
 

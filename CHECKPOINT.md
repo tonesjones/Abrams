@@ -1,8 +1,49 @@
 # Checkpoint: Sully Abrams
 
-## Current version (2026-12-22)
+## UI framing fix on branch `fix/ui-framing` (2026-12-22, not tested in game)
 
-`release/fur/Sully_Abrams_Fur.zip` holds the match summary screen fix and the
+On this branch, `release/fur/Sully_Abrams_Fur.zip` also moves the cameras of two UI scenes. The model,
+textures, portraits and particles are byte-identical to the version below.
+
+- VPK SHA256: `e446c902a02e01a0a677a353cfb50888083fa4cef649e8b9c05048d7f2e00bec`
+- Zip SHA256: `45facc9298bdb2762f216e58a87c0fb4800ed1d2514902238a3b8fdb5abe8f5c`
+- To undo it: `git checkout d2cb22f -- release/fur/Sully_Abrams_Fur.zip`
+
+| Screen | Scene under `game/citadel/maps/ui` | Camera change |
+|---|---|---|
+| Match summary tile | `hero_postgame_portrait/abrams_postgame_portrait.vpk` | about 175 units from his chest, yaw 225.6 to 243, pitch -28.3 to -12 |
+| Loading screen | `hero_prefabs/abrams.vpk` | 60 units back and 10 up, same angles |
+
+`tools/scenes.py` patches only those numbers. It stops if Valve moves either camera. The stock scenes
+are saved in `model_work/scenes/`. Previews: `release/fur/framing_tile.png` and `framing_loading.png`
+(stock, before, after).
+
+What was learned:
+
+- Both screens show the pose `ui_hero_select.vnmclip`, one static frame that Valve compiled from
+  `ui_pose`. The main menu and hero select states in `hero_ui.vnmgraph+abrams` use it too. That is why
+  the cameras were moved and not the clip.
+- The loading screen's layout asks for the `HeroReveal` scene style. Abrams has no reveal map, so
+  `hero_prefabs/abrams` is inferred, not proven. Its render matches the user's description when the
+  field of view spans the panel's width. Hero select and other full-size views may use this scene too.
+- The tile is 284 by 800. How Deadlock applies the field of view to that shape is not known. The
+  new cameras keep his whole head in frame under all the conventions that were tried for each screen.
+- From further back, the pistol crosses the tile unless the camera also turns. Yaw 243 leaves it at the edge.
+- An addon can replace a scene by shipping `maps/ui/.../<name>.vpk` inside its own VPK. This comes from a
+  modding guide by basilisken and has not been tried in this project.
+- The lights did not move, so the tile may be lit differently from the new angle.
+- **`build_skin.py --game` is probably broken on the current patch.** The current `abrams.vmdl_c` holds
+  KV3 value type 27 in its `CTRL` block, which `keyvalues3` 0.7 cannot read. Type 26, seen in the
+  loading scene, is an unsigned zero with no data. Builds without `--game` still work.
+- `meshoptimizer` has no Windows wheel. `pip install` compiles it with the Visual Studio Build Tools.
+
+To check in game: (1) the summary tile, for his whole face and horns, (2) the tile's lighting, (3) the
+loading screen, for the horn tips and the pistol, (4) hero select, the main menu and the MVP screen,
+(5) that a match loads normally.
+
+## Previous version (2026-12-22)
+
+In commit `d2cb22f`, `release/fur/Sully_Abrams_Fur.zip` holds the match summary screen fix and the
 polish pass, both described below. The fix without the polish is in commit `1b5fc2c`.
 
 The user said "looks good merge it" about this build. They did not say which of the in-game checks
@@ -11,7 +52,7 @@ listed under "Polish pass" they had done.
 - VPK SHA256: `15fac3e675d9d8cd238a45e35489955422825d64cee7417418f76fd555e2ad14`
 - Zip SHA256: `112e80e6c4123e8fa6beb1972103d4ca4ab1c326dde8ec78bcd2bae2019788c1`
 
-## Previous version, for rollback (2026-12-22)
+## Version approved in game, for rollback (2026-12-22)
 
 The version the user approved in game is in commit `947c7d4`. To get it back:
 `git checkout 947c7d4 -- release/fur/Sully_Abrams_Fur.zip model_work/fur model_work/templates.vpk`.

@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/SpliceHost"))
 from resource_io import Block, kv3_read_block, kv3_write_block, read_resource, write_resource
+import scenes
 from splice import BODY_HOST_NAMES, FACE_HOST_NAMES, apply_donor_layout, norm_bone
 
 MODEL = "models/heroes_wip/abrams/abrams.vmdl_c"
@@ -269,6 +270,7 @@ def main():
     files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}
     if args.skin == "fur":
         files.update({n: load() for n, load in read_vpk(compiled).items()})
+        files.update(scenes.build(read_vpk, write_vpk, args.game))
     else:
         body = materials[0].removesuffix(".vmat").rpartition("/")[2]
         files.update({n: load() for n, load in read_vpk(compiled).items() if body in n})
