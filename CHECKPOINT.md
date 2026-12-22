@@ -62,6 +62,11 @@ The confirmed smooth build in `release/repaired/` is unchanged and is the rollba
 - File names in the current game can be checked in SteamDatabase/GameTracking-Deadlock,
   `game/citadel/pak01_dir.txt`.
 
+Tabled by the user (2026-12-22), don't start without being asked: on the match summary (MVP)
+screen the fur on the chest and shoulder breaks into hard-edged, brownish shards, and the pistol
+fills the left side of the frame. The face looks fine. The screenshot shows the lit strips but no
+glow layers, so it is probably the build before the layered glow. Not diagnosed.
+
 Rebuild from the saved donor: `python tools/build_skin.py --skin fur`, plus `--game` after a
 patch. Rebuild from the source: run `extract.py`, `fit.py`, `geometry.py`, `gun_model.py`,
 `glow_shells.py` and `compile.py` in `tools/fur/`, then `build_skin.py`.
