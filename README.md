@@ -1,7 +1,9 @@
 # Sully Abrams (Deadlock skin)
 
 A local skin that turns Abrams into a furry blue monster with an original glowing pistol.
-Private repo: it holds meshes and textures converted from game art (see Credits).
+This repo is public and holds meshes and textures converted from game art (see Credits).
+
+**Download:** get the zip from the [latest release](https://github.com/tonesjones/Abrams/releases/latest).
 
 **Current version:** `release/fur/Sully_Abrams_Fur.zip`. Read `CHECKPOINT.md` before changing
 anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.

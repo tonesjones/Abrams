@@ -1,8 +1,8 @@
 # Checkpoint: Sully Abrams
 
-## Shoulder fur and shorter tail on branch `fix/fur-shoulder-tail` (2026-12-22, not tested in game)
+## Shoulder fur and shorter tail (2026-12-22, merged in `5ee937c`, released as `v1.0.0`, not tested in game)
 
-On this branch, `release/fur/Sully_Abrams_Fur.zip` has new body and fur meshes. Inside the VPK only
+This version of `release/fur/Sully_Abrams_Fur.zip` has new body and fur meshes. Inside the VPK only
 `abrams.vmdl_c` changed. Its hitboxes, attachments, skeleton, physics and animations, and the gun, face
 and glow meshes, are identical to the version below.
 
@@ -199,4 +199,5 @@ Do not pipe `fit.py` or `refine.py` into `head`: they save at the end, and a clo
 ## Publishing
 
 The fur skin is built from game art with a doubtful license and shows a Disney/Pixar character. The
-user has been told a public upload could be taken down. Keep this repo private.
+user has been told a public upload could be taken down, and on 2026-12-22 chose to keep this repo public.
+Downloads are on the GitHub releases page, starting with `v1.0.0`.
