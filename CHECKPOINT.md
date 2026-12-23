@@ -1,5 +1,39 @@
 # Checkpoint: Sully Abrams
 
+## Post-match screens (2026-12-23, not tested in game)
+
+The user played a match on `v1.0.0` and sent screenshots of both post-match screens. The framing fix from
+`744ccf0` works on the match summary tile, but the tile was dark and his head did not fill it. On the MVP
+screen the name covered his chest and arms. This build changes both. The Abrams model and the gun, glow and
+particle files are byte-identical to `v1.0.0`.
+
+- VPK SHA256: `d0395e2afd24d25745f8f2fc88fb7a95b67d0144c337b1e13bd3191083bb0d82`
+- Zip SHA256: `5993ccde3c8240508d23d64bbca76dc2808a44eed57a61ed9fb940a57db5a016`
+- To undo it: `git checkout a606e34 -- release/fur/Sully_Abrams_Fur.zip tools/scenes.py tools/build_skin.py`
+
+**MVP screen.** The camera in `hero_prefabs/abrams` tilts down 1.75 degrees, from pitch -14.39 to -12.64,
+which should raise him by about 11% of the screen height. The scene stores his turn as 234.872 degrees. With that turn, his head and hands
+project close to where the screenshot shows them if the vertical field of view is about 16 degrees. So this
+screen very likely uses this scene. The loading screen probably does too, and would move with it.
+
+**Match summary tile.** The tile now shows `bull_card_psd`, the portrait from `templates.vpk`, on a flat
+rectangle. `tools/card.py` makes the rectangle with Reduced CSDK 12 and saves it in
+`model_work/scenes/card.vpk`. `scenes.py` changes the scene's model name to `sulcrd.vmdl`, which is as long
+as `abrams.vmdl` and so fits in place. The card is 60 units from the camera, outside the range of the
+scene's spotlights, and its material lights itself.
+
+- The tile camera's 40 degree field of view is vertical. With that value the head bone projects to 49%
+  across and 37% down, which matches the screenshot.
+- The CSDK reads `.obj` files as y up. `card.py` reorders the axes.
+- The CSDK stops on a particle type mismatch unless it gets `-danger_mode_ignore_schema_mismatches`, the
+  flag its own launcher uses.
+- The CSDK also writes the game's default textures. `card.py` leaves them out, because packing them would
+  replace them for every model in the game.
+
+To check in game: (1) the tile shows the portrait and is not empty, (2) its brightness, since the scene's
+color grading still applies, (3) the MVP screen, for the horn tips, both arms, and the glow on the gun and
+book, (4) the loading screen, for the horn tips.
+
 ## Shoulder fur and shorter tail (2026-12-22, merged in `5ee937c`, released as `v1.0.0`, seen in game standing only)
 
 This version of `release/fur/Sully_Abrams_Fur.zip` has new body and fur meshes. Inside the VPK only
