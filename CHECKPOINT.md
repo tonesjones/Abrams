@@ -1,6 +1,6 @@
 # Checkpoint: Sully Abrams
 
-## Post-match screens (2026-12-23, not tested in game)
+## Post-match screens (2026-12-23, both screens approved in game)
 
 The user played a match on `v1.0.0` and sent screenshots of both post-match screens. The framing fix from
 `744ccf0` works on the match summary tile, but the tile was dark and his head did not fill it. On the MVP
@@ -30,9 +30,8 @@ scene's spotlights, and its material lights itself.
 - The CSDK also writes the game's default textures. `card.py` leaves them out, because packing them would
   replace them for every model in the game.
 
-To check in game: (1) the tile shows the portrait and is not empty, (2) its brightness, since the scene's
-color grading still applies, (3) the MVP screen, for the horn tips, both arms, and the glow on the gun and
-book, (4) the loading screen, for the horn tips.
+The user checked this build in game and said both screens look good. They did not mention the loading
+screen. Still to check there: the horn tips, since it probably shares the MVP screen's camera.
 
 ## Shoulder fur and shorter tail (2026-12-22, merged in `5ee937c`, released as `v1.0.0`, seen in game standing only)
 
