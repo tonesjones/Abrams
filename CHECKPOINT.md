@@ -1,8 +1,53 @@
 # Checkpoint: Sully Abrams
 
-## UI framing fix on branch `fix/ui-framing` (2026-12-22, not tested in game)
+## Shoulder fur and shorter tail on branch `fix/fur-shoulder-tail` (2026-12-22, not tested in game)
 
-On this branch, `release/fur/Sully_Abrams_Fur.zip` also moves the cameras of two UI scenes. The model,
+On this branch, `release/fur/Sully_Abrams_Fur.zip` has new body and fur meshes. Inside the VPK only
+`abrams.vmdl_c` changed. Its hitboxes, attachments, skeleton, physics and animations, and the gun, face
+and glow meshes, are identical to the version below.
+
+- VPK SHA256: `18f4c655b3042eb473c980b09e17457ed2638ab603d0115e9c084527491ef65f`
+- Zip SHA256: `76a8bed4c1a79215f14d6224eb5533885bc82e9b71d45eec5018263abd43bf14`
+- `model_work/fur/donor.vmdl_c` SHA256: `050d3c9f072656db427d437942b9e3da141e9b428aa4ce4e1709faba83224a30`
+- To undo it: `git checkout 744ccf0 -- release/fur/Sully_Abrams_Fur.zip model_work/fur/donor.vmdl_c tools/fur/refine.py`
+
+Previews: `release/fur/shoulder_before_after.png` and `release/fur/tail_before_after.png`.
+
+**Boxy fur.** The strips were tufts that `refine.py` had rebuilt with `flat_tufts()`. 19 of them were on the
+left shoulder blade and 2 on the right. Each was a straight board 11 to 17 inches long on a curved back, so
+its tip stood about 7 inches off the skin, against 1.8 for the fur around it, and its whole outline showed.
+Their width was normal for that area, and `groom()` was not the cause. `strands()` now replaces all 209
+rebuilt tufts on the body with 872 narrow ones that follow the skin. `blunt_roots()` finds 34 other tufts on
+the shoulder blades whose square root end shows, and covers them with 327 more. `GAP` went from .8 to .65 to
+keep skin covered, so the body has about 6% more triangles up close.
+
+**Tail.** `shorten_tail()` makes it 22% shorter along its own curve, with the same thickness and curl angles.
+It also moves the weights from `tail_4`..`tail_end` to `tail_4`..`tail_8`. Valve's cloth data pulls
+`tail_4` towards the animation with strength .52, `tail_8` with .12 and `tail_end` with .03. The old tip
+followed `tail_end` from about 25 inches behind it, so it dropped a long way when that bone hung down.
+
+| Lowest tail fur, inches off the floor | Before | After |
+|---|---|---|
+| Bind pose | 11.1 | 16.3 |
+| Idle clip | 5.2 | 12.7 |
+| Run clip | 16.5 | 19.1 |
+| Idle, every tail bone hanging straight down | -8.5 | 9.9 |
+| Run, every tail bone hanging straight down | -13.7 | 4.8 |
+
+The last two rows are a worst-case estimate, not a cloth simulation.
+
+If the tail still hangs too low in game, lower `TAIL_REACH` first (fewer, steadier bones, less swing), then
+`TAIL_LENGTH`. Leave `CURL` in `fit.py` alone: `compile.py` runs `refine.py` too, so changing both would
+shorten the tail twice.
+
+To check in game: (1) the tail tip while standing, running, turning and landing, (2) that the tail still
+swings and does not look stiff, (3) the left shoulder blade in the normal camera while idle, (4) both
+armpits with the arms raised, for bare skin, (5) the summary screen, (6) the tail and back from far away,
+where fewer and wider tufts are drawn, (7) frame rate.
+
+## UI framing fix (2026-12-22, merged in `744ccf0`, not tested in game)
+
+In commit `744ccf0`, `release/fur/Sully_Abrams_Fur.zip` also moves the cameras of two UI scenes. The model,
 textures, portraits and particles are byte-identical to the version below.
 
 - VPK SHA256: `e446c902a02e01a0a677a353cfb50888083fa4cef649e8b9c05048d7f2e00bec`
