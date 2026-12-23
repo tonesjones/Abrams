@@ -1,6 +1,6 @@
 # Checkpoint: Sully Abrams
 
-## Shoulder fur and shorter tail (2026-12-22, merged in `5ee937c`, released as `v1.0.0`, not tested in game)
+## Shoulder fur and shorter tail (2026-12-22, merged in `5ee937c`, released as `v1.0.0`, seen in game standing only)
 
 This version of `release/fur/Sully_Abrams_Fur.zip` has new body and fur meshes. Inside the VPK only
 `abrams.vmdl_c` changed. Its hitboxes, attachments, skeleton, physics and animations, and the gun, face
@@ -19,7 +19,7 @@ its tip stood about 7 inches off the skin, against 1.8 for the fur around it, an
 Their width was normal for that area, and `groom()` was not the cause. `strands()` now replaces all 209
 rebuilt tufts on the body with 872 narrow ones that follow the skin. `blunt_roots()` finds 34 other tufts on
 the shoulder blades whose square root end shows, and covers them with 327 more. `GAP` went from .8 to .65 to
-keep skin covered, so the body has about 6% more triangles up close.
+keep skin covered, so the body has about 7% more triangles up close.
 
 **Tail.** `shorten_tail()` makes it 22% shorter along its own curve, with the same thickness and curl angles.
 It also moves the weights from `tail_4`..`tail_end` to `tail_4`..`tail_8`. Valve's cloth data pulls
@@ -40,10 +40,15 @@ If the tail still hangs too low in game, lower `TAIL_REACH` first (fewer, steadi
 `TAIL_LENGTH`. Leave `CURL` in `fit.py` alone: `compile.py` runs `refine.py` too, so changing both would
 shorten the tail twice.
 
-To check in game: (1) the tail tip while standing, running, turning and landing, (2) that the tail still
-swings and does not look stiff, (3) the left shoulder blade in the normal camera while idle, (4) both
-armpits with the arms raised, for bare skin, (5) the summary screen, (6) the tail and back from far away,
-where fewer and wider tufts are drawn, (7) frame rate.
+**Seen in game (2026-12-22).** The user sent a screenshot of Abrams standing and said the tail looks good and
+no longer touches the ground. In the same screenshot the left shoulder blade shows tapered fur and no flat
+boards. Two small flaws show there: the fur on the back of the neck sits in even rows, and a few dark
+strands stick up along the top of the left shoulder. The user has not asked for changes to either.
+
+Still to check in game: (1) the tail tip while running, turning and landing, (2) that the tail swings and
+does not look stiff, (3) both armpits with the arms raised, for bare skin, (4) the summary screen, (5) the
+tail and back from far away, where fewer and wider tufts are drawn and an earlier preview showed a fur spike
+on the tail, (6) frame rate.
 
 ## UI framing fix (2026-12-22, merged in `744ccf0`, not tested in game)
 
