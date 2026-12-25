@@ -1,9 +1,12 @@
-"""Repair the hero portraits' cut-outs and draw the map icon from the same art.
+"""Repair the hero portraits' cut-outs and draw the small icons from the same art.
 
     python tools/portraits.py [stock bull_mm_psd.vtex_c]
+    python tools/portraits.py eyes [stock bull_sm_psd_19f8ca40.vtex_c]
 
-Edits model_work/templates.vpk, where build_skin.py finds the portraits. The stock file is only
-needed the first time, as the map icon's container. Needs numpy, pillow and scipy.
+Edits model_work/templates.vpk, where build_skin.py finds the portraits. The second form gives the
+portraits the model's blue eyes and redraws both icons from them; it can be run again safely. A stock
+file is only needed the first time, as that icon's container. After either, run card.py: the match
+summary tile shows bull_card_psd too. Needs etcpak, numpy, pillow and scipy.
 """
 import io
 import struct
@@ -20,6 +23,8 @@ from scipy import ndimage
 DIR = "panorama/images/heroes/"
 CARDS = ["bull_card_critical_psd", "bull_card_gloat_psd", "bull_card_psd", "bull_sm_psd", "bull_vertical_psd"]
 ICON = "bull_mm_psd"
+MASKED = "bull_sm_psd_19f8ca40"                            # bull_sm_psd again, as BC7 with brightness for alpha
+GREEN_EYED = ["bull_card_psd", "bull_sm_psd", "bull_vertical_psd"]
 HEAD = (14, 0, 236, 330)                                   # his head in bull_card_psd
 
 
@@ -61,6 +66,59 @@ def icon(card, size):
     return Image.alpha_composite(out, big).resize(size, Image.LANCZOS)
 
 
+def blue_eyes(image):
+    """Turn the green irises the blue of the model's. Nothing else in the art is green; the fur is cyan."""
+    a = np.asarray(image.convert("RGBA")).copy()
+    red, green, blue = (a[..., i].astype(float) for i in range(3))
+    iris = (green > 1.18 * blue) & (green > 1.12 * red) & (green > 45) & (a[..., 3] > 200)
+    label, count = ndimage.label(ndimage.binary_dilation(iris))
+    size = ndimage.sum(iris, label, range(1, count + 1))
+    keep = np.isin(label, 1 + np.flatnonzero(size > .15 * size.max())) & iris if count else iris
+    bright = np.maximum(green, 1)[keep]
+    for i, share in enumerate((.22, .55, 1.12)):           # red, green and blue of the model's iris
+        a[..., i][keep] = np.clip(bright * share, 0, 255)
+    return Image.fromarray(a), int(keep.sum())
+
+
+def masked_icon(card, stock):
+    """bull_sm_psd's colours with their brightness as alpha, in the stock file's format and sizes."""
+    import etcpak
+    a = np.asarray(card.convert("RGBA")).astype(float)
+    a[..., :3] *= a[..., 3:] / 255
+    a[..., 3] = a[..., :3] @ [.299, .587, .114]
+    levels = []
+    while a.shape[0] >= 4:
+        levels.append(np.ascontiguousarray(a.round().clip(0, 255).astype("u1")))
+        a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 4).mean((1, 3))
+    packed = [etcpak.compress_bc7(v.tobytes(), v.shape[1], v.shape[0]) for v in levels]
+    head, body = split(stock)
+    assert sum(map(len, packed)) == len(body)
+    return head + b"".join(packed[::-1])
+
+
+def eyes(stock=None):
+    files = {name: load() for name, load in B.read_vpk(B.TEMPLATES).items()}
+    if stock:
+        files[DIR + MASKED + ".vtex_c"] = Path(stock).read_bytes()
+    art = {}
+    for name in GREEN_EYED:
+        key = DIR + name + ".vtex_c"
+        head, body = split(files[key])
+        art[name], changed = blue_eyes(Image.open(io.BytesIO(body)))
+        print(name, changed, "iris pixels")
+        if changed:
+            out = io.BytesIO()
+            art[name].save(out, "PNG", optimize=True)
+            files[key] = head + out.getvalue()
+    key = DIR + ICON + ".vtex_c"
+    head, body = split(files[key])
+    files[key] = head + np.asarray(icon(art["bull_card_psd"], (50, 50)))[..., [2, 1, 0, 3]].tobytes()
+    assert len(files[key]) == len(head) + len(body)
+    key = DIR + MASKED + ".vtex_c"
+    files[key] = masked_icon(art["bull_sm_psd"], files[key])
+    B.write_vpk(B.TEMPLATES, files)
+
+
 def main():
     files = {name: load() for name, load in B.read_vpk(B.TEMPLATES).items()}
     if len(sys.argv) > 1:
@@ -83,4 +141,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["eyes"]:
+        eyes(*sys.argv[2:3])
+    else:
+        main()

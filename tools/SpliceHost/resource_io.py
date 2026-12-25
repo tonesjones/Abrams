@@ -4,10 +4,20 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
+from enum import IntEnum
 from io import BytesIO
 from pathlib import Path
 
 import keyvalues3 as kv3
+from keyvalues3 import binaryreader as _reader
+
+# Since late 2026 Deadlock's files use two value types that keyvalues3 0.7 does not know. Both carry
+# no data. It also reads signed bytes as unsigned. Reference: BinaryKV3.cs in ValveResourceFormat.
+if 26 not in _reader.BinaryType._value2member_map_:
+    _reader.BinaryType = IntEnum("BinaryType", {t.name: t.value for t in _reader.BinaryType}
+                                 | {"uint32_zero": 26, "uint32_one": 27})
+    _reader._kv3_readers.update({26: lambda _: 0, 27: lambda _: 1})
+_reader._kv3_readers[_reader.BinaryType.int8] = lambda c: (_reader._read_uint8(c) ^ 0x80) - 0x80
 
 
 @dataclass

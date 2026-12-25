@@ -1,5 +1,47 @@
 # Checkpoint: Sully Abrams
 
+## Moving face, neck fur, and rebuilding from the current game (2026-12-24, not tested in game)
+
+- VPK SHA256: `bb8cd6cc658d18c5bea39b35b606bd010434fec7cd5d38d2ada2c5b454dd7bac`
+- Zip SHA256: `b7ff942dcd3ebf330711311b270152f7c8b7e60775d93d75166c353fa2215f50`
+- `model_work/fur/donor.vmdl_c` SHA256: `34ffb4815649855c08306bd287762e2af6486ddbe6fd161fb560cd8309a535d1`
+- To undo it: `git checkout 48f6e67 -- release/fur/Sully_Abrams_Fur.zip model_work tools`
+
+`release/fur/finish_before_after.png` shows the previous build (top) and this one (bottom).
+The gun, glow and particle files did not change. Hitboxes, animations and physics are still stock.
+
+**Face.** `tools/fur/finish.py` ties the irises, eyelids, brows and lower jaw to Abrams' face bones. His
+clips hold one expression each and mostly change it between actions, so Sully glances, squints and
+shifts his smile. He does not talk.
+
+- Abrams' face bones pivot inside his small head, so each part takes only a share of a bone. Over 1,076
+  poses from each of the saved and the current Abrams, no part of the face moves more than 1.6 inches.
+- Do not use `eye_L` and `eye_R`. The leap clips turn them by up to 180 degrees, which would move the
+  irises 27 inches. The irises follow the lower lids, which match his gaze.
+
+**Fur.** `finish.py` also staggers the level rows on the neck, lays down strands that stood up on the
+shoulders, tail and horns, and adds 282 tufts to skin that raised arms uncovered. In the leap, sample
+points of bare skin around the armpits fell from 44 to 15. In `compile.py`, `FAR_WIDTH` stops wide tufts
+from turning into plates far away. The farthest level now draws 15% of the tufts instead of 10%.
+
+**Portraits.** The green irises are now the model's blue. `bull_sm_psd_19f8ca40` is no longer stock: it is
+`bull_sm_psd` as BC7, with brightness as its alpha. `python tools/portraits.py eyes` makes both changes.
+
+**Rebuilding.** `build_skin.py --game` works on the installed game as of 2026-12-24. The new KV3 types 26 and
+27 are an unsigned zero and one with no data, and `resource_io.py` adds them to `keyvalues3`. The released
+zip still uses the saved September Abrams, because that is the host the user has tested.
+
+**Firing effects.** They cannot be limited to one player. Every Abrams uses the one model file that this skin
+replaces, and only Abrams' gun uses the two effects, so the effects always match the skin.
+
+**Known flaw.** In `reload_run_round`, Abrams' book passes through Sully's mouth, because his head is much
+bigger. The book follows stock animation, so fixing it needs a change to the animation or the book.
+
+To check in game: (1) the eyes and lids in a match, the shop and the reload, (2) the neck and left shoulder,
+(3) the tail while running, turning and landing, (4) the armpits in the leap, (5) the coat from far away, for
+shimmer, (6) portraits and icons, (7) the loading screen (the horn tips should clear the top by 7% or more),
+(8) frame rate, (9) crosshair view and hit registration, (10) the lightning when he shoots, invisibility and daylight.
+
 ## Post-match screens (2026-12-23, both screens approved in game)
 
 The user played a match on `v1.0.0` and sent screenshots of both post-match screens. The framing fix from
@@ -115,7 +157,7 @@ What was learned:
 - An addon can replace a scene by shipping `maps/ui/.../<name>.vpk` inside its own VPK. This comes from a
   modding guide by basilisken and has not been tried in this project.
 - The lights did not move, so the tile may be lit differently from the new angle.
-- **`build_skin.py --game` is probably broken on the current patch.** The current `abrams.vmdl_c` holds
+- **Fixed on 2026-12-24:** `build_skin.py --game` failed on this patch. The current `abrams.vmdl_c` holds
   KV3 value type 27 in its `CTRL` block, which `keyvalues3` 0.7 cannot read. Type 26, seen in the
   loading scene, is an unsigned zero with no data. Builds without `--game` still work.
 - `meshoptimizer` has no Windows wheel. `pip install` compiles it with the Visual Studio Build Tools.
@@ -182,7 +224,7 @@ pistol still fills the left of the frame, because the camera is close to it.
   shoulder bald in idle.
 - `tools/portraits.py`: every black pixel in the five portraits was transparent (pupils, mouth, neck).
   Only the background is now. It also makes the map icon `bull_mm_psd`, which was still stock Abrams.
-  `bull_sm_psd_19f8ca40` is still stock: its color encoding is not understood.
+  `bull_sm_psd_19f8ca40` was still stock in this version.
 - `preview.py closeup` draws gloss and normal maps. Its lighting is a guess, not Deadlock's.
 
 To check in game: (1) summary screen, (2) proportions in play, (3) eyes, nose and teeth up close,

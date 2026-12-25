@@ -9,6 +9,7 @@ import build_skin as B,repair_mesh as R;from resource_io import *;from clips imp
 S=str(ROOT/'model_work/fur/work')+'/';OUT=ROOT/'model_work/fur';DIR='models/heroes_wip/abrams/materials/'
 A=B.read_vpk(B.TEMPLATES);tpl=lambda F,e:F[next(x for x in F if x.endswith(e))]()
 assets={}
+FAR_WIDTH=4.6  # inches; the widest a tuft is drawn to make up for the ones left out far away
 def res(raw):
     p=S+'tmp.bin';open(p,'wb').write(raw);return read_resource(p)
 def raw_of(ver,b):
@@ -72,7 +73,9 @@ def write_donor(guns,skin,detail,fur,horns):
     def furlod(frac,wide):
         c=np.sort(order[:int(nc*frac)]);v=(c[:,None]*9+np.arange(9)).reshape(-1);p=P[v].reshape(-1,9,3)
         if wide>1:
-            r=p[:,:2].mean(1);ax=p[:,1]-p[:,0];ax/=np.linalg.norm(ax,axis=1,keepdims=True)+1e-9;p=p+((p-r[:,None])*ax[:,None]).sum(2,keepdims=True)*ax[:,None]*(wide-1)
+            r=p[:,:2].mean(1);ax=p[:,1]-p[:,0];size=np.linalg.norm(ax,axis=1,keepdims=True)+1e-9;ax/=size
+            more=np.clip(FAR_WIDTH/size,1,wide)-1  # already wide tufts would turn into plates
+            p=p+((p-r[:,None])*ax[:,None]).sum(2,keepdims=True)*ax[:,None]*more[:,None]
         f=F.reshape(-1,7,3)[c]-(c*9)[:,None,None]+(np.arange(len(c))*9)[:,None,None];return p.reshape(-1,3),N[v],Bi[v],W[v],U[v],f.reshape(-1,3)
     def chunks(m,lim=7000):
         p,n,b,w,u,f=m;nc=len(p)//9
@@ -95,7 +98,7 @@ def write_donor(guns,skin,detail,fur,horns):
         md['m_skeleton']['m_bones']=bl;md['m_skeleton']['m_nBoneWeightCount']=4;ctrl['m_vertexBuffers']=vbs;ctrl['m_indexBuffers']=ibs;ctrl['m_toolsBuffers']=[];ctrl['m_nDataBlock']=add(b'MDAT',kv3_write_block(md));meshes.append({'mesh':ctrl,'bones':[names[i] for i in used],'hosts':hosts})
     for name,hosts,parts in guns:emit(name,hosts,parts)
     emit('face',['abrams_face_model']+[f'abrams_face_model_lod{i}' for i in(1,2,3)],[('sully_fur_detail',detail)]+horns)
-    for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.1,3.2))):
+    for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.15,2.8))):
         emit(f'body{i}',['abrams_model'+(f'_lod{i}' if i else '')],[('sully_fur_skin',skin)]+[('sully_fur_fur',c) for c in chunks(furlod(fr,wd))])
     add(b'CTRL',kv3_write_block({'refined':True,'materials':[DIR+f'sully_{x}.vmat' for x in('fur_skin','fur_detail','fur_fur','gun','glow_rim','glow_arcs','glow_smoke')],'meshes':meshes}))
     OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);print('donor',(OUT/'donor.vmdl_c').stat().st_size)

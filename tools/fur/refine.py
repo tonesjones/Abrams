@@ -19,6 +19,7 @@ from scipy.spatial import cKDTree
 import build_skin as B
 import repair_mesh as R
 from clips import Abrams
+from finish import finish
 from resource_io import read_resource
 
 HEAD, HEAD_PIVOT = .90, np.array([-2.0, 0, 97.0])
@@ -416,6 +417,7 @@ def refine(skin, detail, fur, horns):
     skin = [skin[0] - skin[1] * tuck[:, None], *skin[1:]]
     fur = [p.reshape(-1, 3), n.reshape(-1, 3), np.repeat(top, 9, 0), np.repeat(w, 9, 0), uv.reshape(-1, 2),
            faces.reshape(-1, 3)]
+    skin, detail, fur = finish(skin, detail, fur, Skin(*skin[:4], skin[5], count), names, body)
     return skin, detail, fur, horns
 
 
