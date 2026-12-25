@@ -1,6 +1,9 @@
 # Checkpoint: Sully Abrams
 
-## Moving face, neck fur, and rebuilding from the current game (2026-12-24, not tested in game)
+## Moving face, neck fur, and rebuilding from the current game (2026-12-24, approved by the user, released as `v1.0.1`)
+
+The user said "Looks good, release it" about this build. They did not say which of the in-game checks
+listed at the end of this section they had done.
 
 - VPK SHA256: `bb8cd6cc658d18c5bea39b35b606bd010434fec7cd5d38d2ada2c5b454dd7bac`
 - Zip SHA256: `b7ff942dcd3ebf330711311b270152f7c8b7e60775d93d75166c353fa2215f50`
@@ -280,4 +283,4 @@ Do not pipe `fit.py` or `refine.py` into `head`: they save at the end, and a clo
 
 The fur skin is built from game art with a doubtful license and shows a Disney/Pixar character. The
 user has been told a public upload could be taken down, and on 2026-12-22 chose to keep this repo public.
-Downloads are on the GitHub releases page, starting with `v1.0.0`.
+Downloads are on the GitHub releases page: `v1.0.0` and `v1.0.1`.
