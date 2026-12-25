@@ -1,6 +1,28 @@
 # Checkpoint: Sully Abrams
 
-## Bigger summary portrait and closer loading screen (2026-12-25, not tested in game)
+## Summary card fix and loading screen reframing (2026-12-25, not tested in game)
+
+Only the two scene files differ from the build below.
+
+- VPK SHA256: `2fc2612788c5a3ae3ac8d5a832210af2320bb087268fc8155f2261d62836d2a3`
+- Zip SHA256: `78b91b670fd7f5bb2d473a231ebbe1f59bf994df0aa65d1dee96d13d151abd6c`
+- To undo it: `git checkout a40b467 -- release/fur/Sully_Abrams_Fur.zip tools/scenes.py`
+
+**Match summary tile.** The user's screenshot of the build below still showed the 3D model, with our camera.
+`client.dll` looks up the entity `hero_root` in UI scenes, and `heroes.vdata` names Abrams' own model, so the
+game very likely puts that model back after the scene loads. `scenes.py` now renames the tile's entity to
+`card_root`. The code that looks up `hero_root` checks for a missing entity and skips it. Every stock hero
+scene that could be read has a `hero_root`, so a scene without one is untried.
+
+**Loading screen.** In the same test the pistol ran under the hero name and ability icons. The game draws
+him 1.14 times larger than the 16 degree calculation, and moves him 4% left and 5% up. With that correction,
+the pistol now starts 32% across (the name ends at 31%), the book ends at 99%, and the horn tips are 6% below the
+top. His head is about 14% larger than in `v1.0.1`.
+
+To check in game: (1) the summary tile shows the flat portrait and is not empty, (2) the pistol clears the
+name on the loading screen, (3) the MVP screen, which probably shares that camera.
+
+## Bigger summary portrait and closer loading screen (2026-12-25, tested in game, replaced by the build above)
 
 Only `maps/ui/hero_prefabs/abrams.vpk` and `sulcrd.vmdl_c` differ from `v1.0.1`.
 
@@ -17,9 +39,7 @@ larger. In `ui_pose`, with a 16 degree vertical field of view, the horn tips are
 pistol starts 21% across and the book ends 88% across. Both screens probably share this camera, so on the MVP
 screen the name may cover more of his chest.
 
-The user's screenshot from 2026-12-25 showed the 3D model on the tile, lit yellow. That matches the `v1.0.0`
-framing, and Steam's last recorded play was before `v1.0.1` was installed. If the next match still shows the
-3D model there, that screen does not use the scene that `scenes.py` changes.
+In game the tile still showed the 3D model, and the pistol overlapped the hero name on the loading screen.
 
 `build_skin.py --game` also builds on the game as patched on 2026-12-24 at 22:23.
 
