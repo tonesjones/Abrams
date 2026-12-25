@@ -1,5 +1,9 @@
 # Sully Abrams (Deadlock skin)
 
+![Sully Abrams standing in Deadlock with his glowing pistol raised and his book in the other hand](release/fur/in_game.png)
+
+*Screenshot from the game.*
+
 A local skin that turns Abrams into a furry blue monster with an original glowing pistol.
 This repo is public and holds meshes and textures converted from game art (see Credits).
 
