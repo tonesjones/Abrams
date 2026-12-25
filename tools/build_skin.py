@@ -252,8 +252,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", type=Path, help="Deadlock install folder; uses its current Abrams as host")
     parser.add_argument("--skin", choices=SKINS, default="smooth")
+    parser.add_argument("--out", type=Path, help="write the zip here instead of the skin's release folder")
     args = parser.parse_args()
     donor, compiled, release, zip_name = SKINS[args.skin]
+    release = args.out or release
     release.mkdir(parents=True, exist_ok=True)
     host = STOCK
     if args.game:

@@ -16,13 +16,14 @@ anything. It records how to get the previous version back, what is confirmed in 
 
 ## Rebuild after a Deadlock patch
 
-This reads the current Abrams from the game and changes nothing in the game folder. It has only
-been tested on a mock game folder.
+This reads the current Abrams from the game and changes nothing in the game folder. It worked on the
+installed game on 2026-12-24. Nobody has played a match with a skin built this way yet.
 
     pip install keyvalues3
     python tools/build_skin.py --skin fur --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
 
-Without `--game` it uses the stock Abrams saved in September 2026. Without `--skin fur` it builds
+To keep the released zip, add `--out` and a folder. Without `--game` it uses the stock Abrams saved
+in September 2026. Without `--skin fur` it builds
 the older smooth skin in `release/repaired/`.
 
 ## How it works
@@ -36,10 +37,11 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/build_skin.py` | Builds and packs a skin from the saved meshes |
 | `tools/fur/` | Makes the fur skin's meshes, textures, pistol and glow |
 | `tools/fur/refine.py` | Tidies the fur for close-ups and sets the head and arm proportions |
+| `tools/fur/finish.py` | Breaks up fur rows, lays down stray strands, and ties the face to Abrams' face bones |
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
 | `tools/scenes.py` | Moves the cameras of the post-match and loading screens, and puts the portrait on the match summary tile |
 | `tools/card.py` | Makes the flat card that holds that portrait. Needs Reduced CSDK 12 |
-| `tools/portraits.py` | Repairs the portraits' cut-outs and makes the map icon |
+| `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
 | `tools/SpliceHost/` | Compiled-model reader and writer, and the smooth skin's mesh repair |
