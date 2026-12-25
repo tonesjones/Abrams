@@ -1,5 +1,31 @@
 # Checkpoint: Sully Abrams
 
+## Bigger summary portrait and closer loading screen (2026-12-25, not tested in game)
+
+Only `maps/ui/hero_prefabs/abrams.vpk` and `sulcrd.vmdl_c` differ from `v1.0.1`.
+
+- VPK SHA256: `02fe4e17b8fa1085bf2a61e137bfd6c988b16dea0970556087cd8f77af6c98aa`
+- Zip SHA256: `7c5e8972a2279cd816385891fb17a5e5422a4becf0ad84c29fc5e0e89f41dfc2`
+- To undo it: `git checkout 5546063 -- release/fur/Sully_Abrams_Fur.zip model_work/scenes/card.vpk tools/card.py tools/scenes.py`
+
+**Match summary tile.** The user picked the flat blue portrait over a closer 3D view. It is 6% larger, starts
+9% down the tile instead of 12%, and sits right of centre, so the tile's edge crops his left horn tip. The
+area below his neck stays black.
+
+**Loading and MVP screens.** The camera is about 44 inches closer at the same angle, which makes his head 20%
+larger. In `ui_pose`, with a 16 degree vertical field of view, the horn tips are 7.5% below the top. The
+pistol starts 21% across and the book ends 88% across. Both screens probably share this camera, so on the MVP
+screen the name may cover more of his chest.
+
+The user's screenshot from 2026-12-25 showed the 3D model on the tile, lit yellow. That matches the `v1.0.0`
+framing, and Steam's last recorded play was before `v1.0.1` was installed. If the next match still shows the
+3D model there, that screen does not use the scene that `scenes.py` changes.
+
+`build_skin.py --game` also builds on the game as patched on 2026-12-24 at 22:23.
+
+To check in game: (1) the summary tile shows the flat portrait, (2) the horn tips on the loading screen,
+(3) the name on the MVP screen.
+
 ## Moving face, neck fur, and rebuilding from the current game (2026-12-24, approved by the user, released as `v1.0.1`)
 
 The user said "Looks good, release it" about this build. They did not say which of the in-game checks

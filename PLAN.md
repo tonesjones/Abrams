@@ -12,6 +12,7 @@ Details and file hashes are in `CHECKPOINT.md`.
 | Firing effects on other Abrams | Effects show only with the skin | Closed: they always match the skin |
 | Match checks | The user has gone through the list in `CHECKPOINT.md` | Build approved; the user named no single checks |
 | Release `v1.0.1` | The zip is on the GitHub releases page | Done |
+| Bigger summary portrait, closer loading screen | The user approves both in game | Built, not tested in game |
 
 ## Open decision
 

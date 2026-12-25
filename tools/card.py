@@ -26,7 +26,7 @@ MATERIAL = "models/heroes_wip/abrams/materials/sully_card"
 ORIGIN, (PITCH, YAW, _) = (np.array(new) for _, new in scenes.SCENES[scenes.TILE][1][:2])
 FOV, ASPECT = 40, 284 / 800          # the camera's vertical field of view, and the tile's shape
 DISTANCE = 60                        # inches from the camera; the scene's lights do not reach it
-TOP, HEIGHT, CENTRE = .12, .64, .506  # where the portrait sits, as fractions of the tile
+TOP, HEIGHT, CENTRE = .0875, .68, .58  # where the portrait sits, as fractions of the tile
 SIZE = 1024
 KV3 = "<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:%s -->\n"
 
