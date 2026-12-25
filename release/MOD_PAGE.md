@@ -13,7 +13,7 @@ smile, and an original black-and-steel pistol with crackling blue energy. His ho
 **Install:** use Add Local Mod in Deadlock Mod Manager, or put `pak69_dir.vpk` in
 `game/citadel/addons`. Disable other Abrams skins, then restart the game.
 
-**Known issues:** His eyes, eyelids and brows move, but his mouth does not talk.
+**Known issues:** He speaks with Abrams' voice, but his mouth does not move with the words.
 The book passes through his mouth for a moment while he reloads.
 The skin and its firing effects show on every Abrams you see.
 A Deadlock update can break the skin until it is rebuilt.
