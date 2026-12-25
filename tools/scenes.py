@@ -2,7 +2,7 @@
 portrait on the match summary tile in place of the 3D model (card.py makes that card).
 
 Each scene is its own small VPK under game/citadel/maps, and an addon can replace it. Only the
-cameras' positions and angles and the tile's model name change: they are patched in place, so every
+cameras' positions and angles and the tile's model and entity name change: they are patched in place, so every
 other byte of the scene's data stays as Valve compiled it. Gameplay, the model and the shared pose are untouched.
 """
 import struct
@@ -23,10 +23,12 @@ SCENES = {
     TILE: ("abrams_postgame_portrait.vpk", [
         ("47.358002 59.036232 57.439976", (88.212, 172.519, 43.615)),
         ("-28.270197 225.600021 0.000000", (-12.0, 243.0, 0.0)),
-        (HERO, CARD)]),
+        (HERO, CARD),
+        # the game gives any entity called hero_root the hero's own model, which would undo the line above
+        ("[PR#]hero_root", "[PR#]card_root")]),
     # MVP screen, "Joining the fight as", and the other screens that show him full size
     "maps/ui/hero_prefabs/abrams": ("abrams.vpk", [
-        ((62.178897857666016, -208.21714782714844, 30.424081802368164), (68.327, -225.787, 40.366)),
+        ((62.178897857666016, -208.21714782714844, 30.424081802368164), (65.631, -239.484, 37.52)),
         ((-14.389983177185059, 106.88158416748047, 0.029286181554198265),
          (-12.64, 106.88158416748047, 0.029286181554198265))]),
 }
