@@ -5,8 +5,8 @@
 
 Edits model_work/templates.vpk, where build_skin.py finds the portraits. The second form gives the
 portraits the model's blue eyes and redraws both icons from them; it can be run again safely. A stock
-file is only needed the first time, as that icon's container. After either, run card.py: the match
-summary tile shows bull_card_psd too. Needs etcpak, numpy, pillow and scipy.
+file is only needed the first time, as that icon's container. Needs etcpak, numpy, pillow
+and scipy.
 """
 import io
 import struct

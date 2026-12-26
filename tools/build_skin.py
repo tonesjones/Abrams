@@ -34,6 +34,8 @@ SKINS = {
                ROOT / "release/repaired", "Sully_Abrams.zip"),
     "fur": (ROOT / "model_work/fur/donor.vmdl_c", ROOT / "model_work/fur/assets.vpk",
             ROOT / "release/fur", "Sully_Abrams_Fur.zip"),
+    "rich": (ROOT / "model_work/rich/donor.vmdl_c", ROOT / "model_work/rich/assets.vpk",
+             ROOT / "release/rich", "Sully_Abrams_Rich.zip"),
 }
 VPK_NAME = "pak69_dir.vpk"
 RESOURCE_ID_SEED = 0xEDABCDEF
@@ -270,9 +272,10 @@ def main():
     materials = splice(host, donor, spliced)
     portraits = read_vpk(TEMPLATES)
     files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}
-    if args.skin == "fur":
-        files.update({n: load() for n, load in read_vpk(compiled).items()})
-        files.update(scenes.build(read_vpk, write_vpk, resource_id, args.game))
+    if args.skin != "smooth":
+        for package in dict.fromkeys((SKINS["fur"][1], compiled)):      # rich holds only what differs from fur
+            files.update({n: load() for n, load in read_vpk(package).items()})
+        files.update(scenes.build(read_vpk, write_vpk, args.game))
     else:
         body = materials[0].removesuffix(".vmat").rpartition("/")[2]
         files.update({n: load() for n, load in read_vpk(compiled).items() if body in n})

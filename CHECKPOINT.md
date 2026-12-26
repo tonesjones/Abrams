@@ -1,6 +1,71 @@
 # Checkpoint: Sully Abrams
 
-## Summary card fix and loading screen reframing (2026-12-25, not tested in game)
+## Match summary card: closer camera and neutral lights (2026-12-26, not tested in game)
+
+In game the PR #12 build still showed the 3D model on the card. **Renaming `hero_root` to `card_root` failed**, and so
+did the flat portrait before it. Do not try to replace the model again. `tools/card.py`, `card.vpk` and the flat
+card are gone, and the scene names the stock model again. The PR #12 camera did work on the card.
+
+- VPK SHA256: `19d5e30fb196eb3fde47e4fd8f7b52b8bfe1f18c85eaf7746c3d451fbe2a1b60`
+- Zip SHA256: `2d521fdf7a431fc9513551f23d1671329a57eb558391e066dbe32ae569d0dbb6`
+- To undo it: `git checkout d2ca7cf -- release/fur/Sully_Abrams_Fur.zip model_work/scenes/card.vpk tools/card.py tools/scenes.py tools/build_skin.py tools/portraits.py`
+  (that `build_skin.py` cannot build `--skin rich`)
+
+Against the PR #12 package, the card's scene changed and the five flat card files are gone. Nothing else differs,
+and the loading screen's scene is byte-identical. Its PR #12 framing is still not confirmed in game.
+
+| Card scene | Stock | PR #12 | Now |
+|---|---|---|---|
+| Camera origin | 47.358 59.036 57.440 | 88.212 172.519 43.615 | 75.032 147.375 45.304 |
+| Pitch, yaw | -28.27, 225.6 | -12, 243 | -12, 243 |
+| Key Light | 191,191,191 at 285 lumens | stock | 191,191,191 at 430 |
+| Fill Light | 218,79,0 at 703 | stock | 225,228,235 at 80 |
+| Rim Light | 233,59,7 at 2000 | stock | 225,230,240 at 540 |
+
+- **Framing.** Against the user's screenshot of PR #12, the game draws him about 1.18 times larger than a 40 degree
+  field of view gives, around a point 39% across and 51.5% down. With that correction his head is 1.2 times
+  larger than in PR #12 and his horn tips are 9% below the top. At 1.25 times or more, the tile cuts off his cheek or a horn.
+- **Color.** A Blender render with the stock lights shows the screenshot's yellow belly and orange shoulder. The
+  Fill lights the belly and the Rim the shoulder. White looks about three times as bright as that orange at the same
+  lumens, so the Rim is dimmer too.
+- **His face may stay dark.** In the render the Key comes from his right and mostly misses the front of his face.
+  If it is too dark in game, turn or move the Key (its origin and angles are text) instead of raising it more.
+- **Storage.** Colors are three 32-bit integers in the first buffer. Brightness is three doubles in the second one:
+  lumens, the same in an older unit, and the log2 of that.
+- `build_skin.py --game` has not been run with this change, because the session had no copy of the game.
+
+`release/fur/summary_card.png` shows PR #12, this build and the rich build as rendered in Blender.
+
+To check in game: (1) both horns and his cheek are inside the card, (2) the orange cast is gone, (3) his face is
+bright enough.
+
+## Rich fur, a separate test build (2026-12-26, not tested in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is the build below with new fur. `release/fur/` did not change.
+`tools/fur/enrich.py` makes it from `model_work/fur` and saves it in `model_work/rich`.
+
+- VPK SHA256: `95a085e257d50717a21e425f648e1b279aab13db049caa3ba3cb3aa4350a0ba8`
+- To go back: install `release/fur/Sully_Abrams_Fur.zip`
+
+Previews: `release/rich/full_before_after.png` and `close_before_after.png`. Their lighting is a guess, not Deadlock's.
+
+- **Clumps.** 5,201 wide tufts on the back, shoulders, upper chest and nape became 5,549 narrower strands that follow
+  the skin. Blender's own "Clump Hair Curves" and "Hair Curves Noise" nodes comb them. 552 more tufts fill bare
+  skin. The coat has 5% more triangles up close. Bare spots in five poses: 46 before, 39 after.
+  The strands reach 3 inches over the belly fur, or a tuft's square root end shows there on the summary card.
+- **Shadows.** Cycles measures how open each vertex is, averaged over four poses. The fur shares 64 colour tiles, so
+  each tile is now a ramp from dark to light, and a tuft's texture coordinates pick its brightness. The fur's shadow
+  slot (`sully_fur_ao`) stays blank. The shadows are fixed and do not follow a pose.
+- **Colour.** Darker roots, lighter tips, small random differences, and soft edges on the purple spots.
+- In the previews he is 6 to 8% darker than before. To change that, edit `FORM`, `LOCAL` and the `low` and `high`
+  lines in `paint()`.
+- `enrich.py` took 3 minutes on 4 cores and ran out of memory once at 15 GB, before `apart()` split the work up.
+
+To check in game: (1) overall brightness, indoors and in daylight, (2) the back and shoulders while running and in the leap,
+(3) the throat, where the shadow is patchy, (4) the nape, which is still the thinnest part, (5) from far away, for
+shimmer and for a thin spike of fur by the tail, (6) frame rate.
+
+## Summary card fix and loading screen reframing (2026-12-25, the card failed in game, replaced by the build above)
 
 Only the two scene files differ from the build below.
 
