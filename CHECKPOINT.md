@@ -1,5 +1,30 @@
 # Checkpoint: Sully Abrams
 
+## Rich fur, a separate test build (2026-12-26, not tested in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is the build below with new fur. `release/fur/` did not change.
+`tools/fur/enrich.py` makes it from `model_work/fur` and saves it in `model_work/rich`.
+
+- VPK SHA256: `264890dd087834bc3343ea1f69ad81a37e1a085970a50bf29457fadca45dfe6b`
+- To go back: install `release/fur/Sully_Abrams_Fur.zip`
+
+Previews: `release/rich/full_before_after.png` and `close_before_after.png`. Their lighting is a guess, not Deadlock's.
+
+- **Clumps.** 5,201 wide tufts on the back, shoulders, upper chest and nape became 5,412 narrower strands that follow
+  the skin. Blender's own "Clump Hair Curves" and "Hair Curves Noise" nodes comb them. 687 more tufts fill bare
+  skin. The coat has 5% more triangles up close. Bare spots in five poses: 46 before, 40 after.
+- **Shadows.** Cycles measures how open each vertex is, averaged over four poses. The fur shares 64 colour tiles, so
+  each tile is now a ramp from dark to light, and a tuft's texture coordinates pick its brightness. The fur's shadow
+  slot (`sully_fur_ao`) stays blank. The shadows are fixed and do not follow a pose.
+- **Colour.** Darker roots, lighter tips, small random differences, and soft edges on the purple spots.
+- In the previews he is 6 to 8% darker than before. To change that, edit `FORM`, `LOCAL` and the `low` and `high`
+  lines in `paint()`.
+- `enrich.py` took 3 minutes on 4 cores and ran out of memory once at 15 GB, before `apart()` split the work up.
+
+To check in game: (1) overall brightness, indoors and in daylight, (2) the back and shoulders while running and in the leap,
+(3) the throat, where the shadow is patchy, (4) the nape, which is still the thinnest part, (5) from far away, for
+shimmer and for a thin spike of fur by the tail, (6) frame rate.
+
 ## Summary card fix and loading screen reframing (2026-12-25, not tested in game)
 
 Only the two scene files differ from the build below.
