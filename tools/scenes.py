@@ -1,44 +1,43 @@
-"""Change the two UI scenes that do not suit this skin: move their cameras, and take the orange cast
-off the match summary tile.
+"""Change the two UI scenes that do not suit this skin: move the full-size scene's camera, and show the
+flat hero portrait on the match summary tile.
 
-Each scene is its own small VPK under game/citadel/maps, and an addon can replace it. Only the
-cameras' positions and angles and the color and brightness of the tile's lights change: they are patched in
-place, so every other byte of the scene's data stays as Valve compiled it. Gameplay, the model and the shared
-pose are untouched. The tile always shows the hero's own model: the game puts it there after the scene loads.
+Each scene is its own small VPK under game/citadel/maps, and an addon can replace it. The cameras are patched
+in place, so every other byte of the entities stays as Valve compiled it. Gameplay, the model and the shared
+pose are untouched.
+
+The game always puts the hero's own model on the tile's hero entity, so replacing that model does nothing.
+Instead the tile's camera turns its back on him and looks at a flat card. The card takes the place of the
+scene's floor shadow, which is part of the map and not an entity.
 """
 import math
 import struct
 import tempfile
 from pathlib import Path
-from typing import NamedTuple
 
 from keyvalues3.utils import lz4_decompress_wrp
 
-from resource_io import Block, read_resource, write_resource
+from resource_io import Block, kv3_read_block, kv3_write_block, read_resource, write_resource
 
 SAVED = Path(__file__).resolve().parents[1] / "model_work/scenes"
 
 
-class Light(NamedTuple):
-    """A light as the scene stores it. `scaled` is the brightness in Valve's older unit; its log2 is stored too."""
-    color: tuple
-    lumens: float
-    scaled: float
+TILE = "maps/ui/hero_postgame_portrait/abrams_postgame_portrait"
+SHADOW = f"{TILE}/worldnodes/n0_lr0_c0_s_cb_nomerge0_hero_picker_shadow.vmdl_c"
+CARD_MATERIAL = "models/heroes_wip/abrams/materials/sully_card.vmat"     # in card.vpk, with its textures
+CAMERA, PITCH, YAW = (88.212, 172.519, 43.615), -12.0, 63.0             # yaw 243 would face the hero
+FOV, ASPECT = 40, 284 / 800            # the camera's vertical field of view, and the tile's shape
+ZOOM, ABOUT = 1.18, (.39, .515)        # measured in game: the tile is drawn this much larger, around this point
+TOP, HEIGHT, CENTRE = .0875, .68, .58  # where the portrait should sit, as fractions of the tile
+PORTRAIT = 280 / 380                   # width over height of bull_card_psd
+DISTANCE = 60                          # inches from the camera; the scene's lights do not reach it
 
-    def to(self, color, lumens):
-        return self, Light(color, lumens, self.scaled * lumens / self.lumens)
 
-
-# scene: saved copy, then (stock value, new value) for the camera's origin, its pitch, yaw, roll, and any lights
+# scene: saved copy, then (stock value, new value) for the camera's origin and its pitch, yaw, roll
 SCENES = {
     # match summary tile
-    "maps/ui/hero_postgame_portrait/abrams_postgame_portrait": ("abrams_postgame_portrait.vpk", [
-        ("47.358002 59.036232 57.439976", (75.032, 147.375, 45.304)),
-        ("-28.270197 225.600021 0.000000", (-12.0, 243.0, 0.0)),
-        # white light looks about three times as bright as the stock orange at the same lumens
-        Light((191, 191, 191), 285.0, 11.304699897766113).to((191, 191, 191), 430.0),       # key, from his right
-        Light((218, 79, 0), 703.0, 27.886699676513672).to((225, 228, 235), 80.0),           # fill, from below
-        Light((233, 59, 7), 2000.0, 51.37110137939453).to((225, 230, 240), 540.0)]),        # rim, from behind
+    TILE: ("abrams_postgame_portrait.vpk", [
+        ("47.358002 59.036232 57.439976", CAMERA),
+        ("-28.270197 225.600021 0.000000", (PITCH, YAW, 0.0))]),
     # MVP screen, "Joining the fight as", and the other screens that show him full size
     "maps/ui/hero_prefabs/abrams": ("abrams.vpk", [
         ((62.178897857666016, -208.21714782714844, 30.424081802368164), (65.631, -239.484, 37.52)),
@@ -46,18 +45,12 @@ SCENES = {
          (-12.64, 106.88158416748047, 0.029286181554198265))]),
 }
 SIZES = 72  # offset in a version 5 KV3 block of the two buffers' sizes: raw, packed, raw, packed
-FIRST, SECOND = 0, 1   # the buffers: text, colors and the camera of the full-size scene; then the lights' numbers
 
 
 def pack(value, stock):
-    """[(buffer, stock bytes, new bytes)] for a light, three doubles, or three numbers as text of equal length."""
-    if isinstance(stock, Light):
-        out = [(FIRST, struct.pack("<3i", *stock.color), struct.pack("<3i", *value.color))]
-        for old, new in ((stock.lumens, value.lumens), (stock.scaled, value.scaled)):
-            out.append((SECOND, struct.pack("<d", old), struct.pack("<d", new)))
-        return out
+    """The stock and new value as the scene stores them: three doubles, or three numbers as text of equal length."""
     if not isinstance(stock, str):
-        return [(FIRST, struct.pack("<3d", *stock), struct.pack("<3d", *value))]
+        return struct.pack("<3d", *stock), struct.pack("<3d", *value)
     parts = [f"{v:.6f}" for v in value]
     while len(" ".join(parts)) > len(stock):
         i = max(range(3), key=lambda k: len(parts[k].partition(".")[2]))
@@ -66,7 +59,7 @@ def pack(value, stock):
         parts[i] = parts[i][:-1]
     text = " ".join(parts)
     text += "0" * (len(stock) - len(text))
-    return [(FIRST, stock.encode() + b"\0", text.encode() + b"\0")]
+    return stock.encode() + b"\0", text.encode() + b"\0"
 
 
 def lz4_literals(raw):
@@ -78,48 +71,110 @@ def lz4_literals(raw):
 def patch(data, changes, scene):
     if data[:4] != b"\x053VK" or struct.unpack_from("<I", data, 20)[0] != 1:
         raise SystemExit(f"{scene}: the scene format changed")
-    sizes = struct.unpack_from("<4I", data, SIZES)
-    start = at = SIZES + 48
-    buffers, stored = [], []
-    for raw, size in (sizes[:2], sizes[2:]):
-        stored.append(data[at:at + size])
-        buffers.append(lz4_decompress_wrp(data[at:at + size], raw))
-        at += size
-    before = list(buffers)
+    raw_size, size = struct.unpack_from("<2I", data, SIZES)
+    start = SIZES + 48
+    buffer = lz4_decompress_wrp(data[start:start + size], raw_size)
     for stock, value in changes:
-        for which, old, new in pack(value, stock):
-            if buffers[which].count(old) != 1:
-                raise SystemExit(f"{scene}: Valve changed {stock}; set the framing again in tools/scenes.py")
-            place = buffers[which].index(old)
-            buffers[which] = buffers[which].replace(old, new)
-        if isinstance(stock, Light):                        # the log2 follows the scaled brightness
-            old, = struct.unpack_from("<d", buffers[SECOND], place + 8)
-            if abs(old - math.log2(stock.scaled)) > .01:      # Valve rounds it
-                raise SystemExit(f"{scene}: the layout of the lights changed")
-            log = struct.pack("<d", math.log2(value.scaled))
-            buffers[SECOND] = buffers[SECOND][:place + 8] + log + buffers[SECOND][place + 16:]
-    packed, head = [old if b == a else lz4_literals(b) for a, b, old in zip(before, buffers, stored)], bytearray(data[:start])
-    struct.pack_into("<I", head, SIZES + 4, len(packed[0]))
-    struct.pack_into("<I", head, SIZES + 12, len(packed[1]))
+        old, new = pack(value, stock)
+        if buffer.count(old) != 1:
+            raise SystemExit(f"{scene}: Valve changed {stock}; set the framing again in tools/scenes.py")
+        buffer = buffer.replace(old, new)
+    packed, head = lz4_literals(buffer), bytearray(data[:start])
+    struct.pack_into("<I", head, SIZES + 4, len(packed))
     total = struct.unpack_from("<I", head, 52)[0]
-    struct.pack_into("<I", head, 52, total - (at - start) + sum(map(len, packed)))
-    return bytes(head) + b"".join(packed) + data[at:]
+    struct.pack_into("<I", head, 52, total - size + len(packed))
+    return bytes(head) + packed + data[start + size:]
 
 
-def build(read_vpk, write_vpk, game=None):
-    """Return the addon's files for both scenes: their VPKs with the cameras moved and the tile relit."""
-    out = {}
+def axes():
+    p, y = math.radians(PITCH), math.radians(YAW)
+    ahead = (math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), -math.sin(p))
+    right = (math.sin(y), -math.cos(y), 0.0)
+    up = (-ahead[2] * math.cos(y), -ahead[2] * math.sin(y), math.cos(p))
+    return ahead, right, up
+
+
+def corners():
+    """The card in the scene, from its top left clockwise as the camera sees it."""
+    ahead, right, up = axes()
+    tall = 2 * DISTANCE * math.tan(math.radians(FOV / 2))
+    half = HEIGHT * PORTRAIT / ASPECT / 2
+    out = []
+    for x, y in ((CENTRE - half, TOP), (CENTRE + half, TOP), (CENTRE + half, TOP + HEIGHT), (CENTRE - half, TOP + HEIGHT)):
+        x, y = (at + (want - at) / ZOOM for want, at in zip((x, y), ABOUT))      # undo the tile's enlargement
+        side, rise = (x - .5) * tall * ASPECT, (.5 - y) * tall
+        out.append([c + DISTANCE * a + side * r + rise * u for c, a, r, u in zip(CAMERA, ahead, right, up)])
+    return out
+
+
+def edit(files, name, change):
+    """Replace a compiled file's blocks with what change(blocks) returns."""
+    with tempfile.TemporaryDirectory() as folder:
+        temp = Path(folder) / "file.bin"
+        temp.write_bytes(files[name])
+        _, version, blocks = read_resource(temp)
+        write_resource(temp, version, change(blocks))
+        files[name] = temp.read_bytes()
+
+
+def show_card(files, resource_id, pack_references):
+    """Turn the floor shadow into the card, and move the map's bounds to it so that the game draws it."""
+    points = corners()
+    low, high = ([f(p[i] for p in points) for i in range(3)] for f in (min, max))
+
+    def mesh(blocks):
+        value = {b.typ: kv3_read_block(b.data).value for b in blocks if b.typ in (b"MDAT", b"CTRL")}
+        part, = value[b"MDAT"]["m_sceneObjects"]
+        draw, = part["m_drawCalls"]
+        part["m_vMinBounds"], part["m_vMaxBounds"] = low, high
+        draw["m_nVertexCount"], draw["m_nIndexCount"] = 4, 6
+        draw["m_material"].value = CARD_MATERIAL
+        layout, = value[b"CTRL"]["embedded_meshes"]
+        place, tangent = layout["m_vertexBuffers"]
+        index, = layout["m_indexBuffers"]
+        if [b["m_nElementSizeInBytes"] for b in (place, tangent, index)] != [16, 4, 2]:
+            raise SystemExit("the tile's floor shadow has a new layout")
+        uv = ((0, 0), (32767, 0), (32767, 32767), (0, 32767))
+        data = {place["m_nBlockIndex"]: b"".join(struct.pack("<3f2h", *p, *t) for p, t in zip(points, uv)),
+                # any direction does: the card lights itself
+                tangent["m_nBlockIndex"]: struct.pack("<I", 0xDAADA932) * 4,
+                index["m_nBlockIndex"]: struct.pack("<6H", 0, 3, 2, 0, 2, 1)}
+        for buffer, count in ((place, 4), (tangent, 4), (index, 6)):
+            buffer["m_nElementCount"], buffer["m_bMeshoptCompressed"] = count, False
+        refs = pack_references([(resource_id(CARD_MATERIAL), CARD_MATERIAL)])
+        return [Block(b.typ, data[i] if i in data else kv3_write_block(value[b.typ]) if b.typ in value
+                      else refs if b.typ == b"RERL" else b.data) for i, b in enumerate(blocks)]
+
+    def world(blocks):
+        out = []
+        for b in blocks:
+            if b.typ == b"DATA":
+                value = kv3_read_block(b.data).value
+                node, = value["m_worldNodes"]
+                node["m_vMinBounds"], node["m_vMaxBounds"] = low, high
+                made = value["m_builderParams"]               # keyvalues3 only writes signed numbers
+                made["m_nCompileFingerprint"] = (made["m_nCompileFingerprint"] + 2 ** 63) % 2 ** 64 - 2 ** 63
+                b = Block(b.typ, kv3_write_block(value))
+            out.append(b)
+        return out
+
+    edit(files, SHADOW, mesh)
+    edit(files, f"{TILE}/world.vwrld_c", world)
+
+
+def build(read_vpk, write_vpk, resource_id, pack_references, game=None):
+    """Return the addon's files for both scenes: their VPKs, and the card's material and textures."""
+    out = {n: load() for n, load in read_vpk(SAVED / "card.vpk").items()}
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder) / "scene.bin"
         for scene, (saved, changes) in SCENES.items():
             source = game / f"game/citadel/{scene}.vpk" if game else SAVED / saved
             files = {n: load() for n, load in read_vpk(source).items()}
             name = f"{scene}/entities/default_ents.vents_c"
-            temp.write_bytes(files[name])
-            _, version, blocks = read_resource(temp)
-            write_resource(temp, version, [
+            edit(files, name, lambda blocks: [
                 Block(b.typ, patch(b.data, changes, scene)) if b.typ == b"DATA" else b for b in blocks])
-            files[name] = temp.read_bytes()
+            if scene == TILE:
+                show_card(files, resource_id, pack_references)
             write_vpk(temp, files)
             out[f"{scene}.vpk"] = temp.read_bytes()
     return out

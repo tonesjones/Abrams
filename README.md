@@ -9,7 +9,7 @@ This repo is public and holds meshes and textures converted from game art (see C
 
 **Download:** get the zip from the [latest release](https://github.com/tonesjones/Abrams/releases/latest).
 
-**Current version:** `release/rich/Sully_Abrams_Rich.zip`, released as `v1.0.2`. Read `CHECKPOINT.md` before changing
+**Current version:** `v1.0.2`, on the releases page. `release/rich/Sully_Abrams_Rich.zip` is a newer test build that nobody has tried in game. Read `CHECKPOINT.md` before changing
 anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
 **Previous fur:** `release/fur/Sully_Abrams_Fur.zip`. The current version is built from its meshes and textures.
@@ -47,7 +47,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
 | `tools/fur/enrich.py` | Makes the current fur: combs the back and shoulders with Blender's hair nodes, bakes shadows, varies the colour. Needs `bpy`, which has no build for Python 3.14 |
 | `tools/fur/studio.py` | Used by `enrich.py`: fills bare skin, makes the distance models, stiffens the back spikes, fits the wrist cuff |
-| `tools/scenes.py` | Moves the cameras of the post-match and loading screens, and relights the match summary tile |
+| `tools/scenes.py` | Moves the camera of the loading and MVP screens, and shows the flat hero portrait on the match summary tile |
 | `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
@@ -56,7 +56,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `model_work/rich/` | The current version's meshes, and the textures that differ from the previous fur |
 | `model_work/repaired/`, `import_head/`, `fullbody/accepted_baseline/` | Smooth skin: saved mesh, source GLB, September fit |
 | `model_work/fullbody/stock/` | Stock Abrams, and his clips for previews |
-| `model_work/scenes/` | Stock copies of the two scenes that `scenes.py` changes |
+| `model_work/scenes/` | Stock copies of the two scenes that `scenes.py` changes, and `card.vpk`, the portrait's material and textures |
 | `model_work/templates.vpk` | Hero portraits, and compiled files whose formats the build copies |
 | `release/fur/`, `release/rich/`, `release/repaired/` | Finished zips and previews |
 
