@@ -9,10 +9,10 @@ This repo is public and holds meshes and textures converted from game art (see C
 
 **Download:** get the zip from the [latest release](https://github.com/tonesjones/Abrams/releases/latest).
 
-**Current version:** `release/fur/Sully_Abrams_Fur.zip`. Read `CHECKPOINT.md` before changing
+**Current version:** `release/rich/Sully_Abrams_Rich.zip`, released as `v1.0.2`. Read `CHECKPOINT.md` before changing
 anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
-**Test build:** `release/rich/Sully_Abrams_Rich.zip` adds clumped fur, soft shadows and more varied colour. Nobody has tried it in game yet.
+**Previous fur:** `release/fur/Sully_Abrams_Fur.zip`. The current version is built from its meshes and textures.
 
 ## Install
 
@@ -23,14 +23,14 @@ anything. It records how to get the previous version back, what is confirmed in 
 ## Rebuild after a Deadlock patch
 
 This reads the current Abrams from the game and changes nothing in the game folder. It worked on the
-installed game on 2026-12-24. Nobody has played a match with a skin built this way yet.
+installed game on 2026-12-25. Nobody has played a match with a skin built this way yet.
 
     pip install keyvalues3
-    python tools/build_skin.py --skin fur --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
+    python tools/build_skin.py --skin rich --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
 
 To keep the released zip, add `--out` and a folder. Without `--game` it uses the stock Abrams saved
-in September 2026. Without `--skin fur` it builds
-the older smooth skin in `release/repaired/`.
+in September 2026. Use `--skin fur` for the previous
+fur. Without `--skin` it builds the older smooth skin in `release/repaired/`.
 
 ## How it works
 
@@ -45,14 +45,15 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/refine.py` | Tidies the fur for close-ups and sets the head and arm proportions |
 | `tools/fur/finish.py` | Breaks up fur rows, lays down stray strands, and ties the face to Abrams' face bones |
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
-| `tools/fur/enrich.py` | Makes the test build: combs the back and shoulders with Blender's hair nodes, bakes shadows, varies the colour. Build it with `--skin rich` |
+| `tools/fur/enrich.py` | Makes the current fur: combs the back and shoulders with Blender's hair nodes, bakes shadows, varies the colour. Needs `bpy`, which has no build for Python 3.14 |
+| `tools/fur/studio.py` | Used by `enrich.py`: fills bare skin, makes the distance models, stiffens the back spikes, fits the wrist cuff |
 | `tools/scenes.py` | Moves the cameras of the post-match and loading screens, and relights the match summary tile |
 | `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
 | `tools/SpliceHost/` | Compiled-model reader and writer, and the smooth skin's mesh repair |
-| `model_work/fur/` | Saved meshes and materials for the fur skin |
-| `model_work/rich/` | The test build's meshes and the two textures that differ from the fur skin |
+| `model_work/fur/` | Saved meshes and materials for the previous fur, which `enrich.py` starts from |
+| `model_work/rich/` | The current version's meshes, and the textures that differ from the previous fur |
 | `model_work/repaired/`, `import_head/`, `fullbody/accepted_baseline/` | Smooth skin: saved mesh, source GLB, September fit |
 | `model_work/fullbody/stock/` | Stock Abrams, and his clips for previews |
 | `model_work/scenes/` | Stock copies of the two scenes that `scenes.py` changes |
