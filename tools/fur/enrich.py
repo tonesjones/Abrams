@@ -30,6 +30,7 @@ SPACING = .76                    # inches between strand roots; sets the triangl
 LENGTH, WIDTH = (4.4, 7.2), (.95, 1.45)
 CLUMP, CLUMP_SIZE = .50, 3.0     # how far tips pull together, and how wide a clump is in inches
 STEPS = 9
+OVERLAP = 3.0                    # inches the new strands reach over the old coat, to hide the square root ends there
 # shadows
 SHADE_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 REACH, SAMPLES = 16.0, 48        # inches a surface can cast its shadow
@@ -40,15 +41,16 @@ PATCHY, TUFTY = .025, .05         # brightness variation over about a hand's wid
 SOFT = 2.2                       # inches over which a purple spot fades into the coat
 
 
-def region(root, weight, names):
-    """How much of each point lies on the upper back, shoulders and nape, where the old tufts look like shingles."""
+def region(root, weight, names, over=0):
+    """How much of each point lies on the upper back, shoulders and nape, where the old tufts look like shingles.
+    `over` widens it by that many inches towards the belly."""
     on = [i for i, x in enumerate(names) if x.startswith(("spine", "clavicle", "scapula", "neck", "arm_upper"))]
     w = weight[:, on].sum(1)
     x, y, z = root.T
     nape = (x < 2.5) & (z < 110.5) & (np.hypot(x - 5, np.abs(y) - 7) > 4.2)        # behind the horns and their collar
     w = w + weight[:, names.index("head")] * nape
-    front = (x > 3.5) & (z < 90) & (np.abs(y) < 17)             # the long belly fur is good as it is
-    return (w > .55) & (z > 63) & ~front
+    front = (x > 3.5 + over) & (z < 90) & (np.abs(y) < 17 - over)             # the long belly fur is good as it is
+    return (w > .55) & (z > 63 - over) & ~front
 
 
 class Coat:
@@ -145,7 +147,7 @@ def comb(curves):
 def restyle(coat, surface, names, rng, moves):
     """Replace the wide, flat tufts on the back and shoulders with narrower strands in clumps."""
     old = region(coat.root, coat.w, names)
-    ok = body_part(surface) & region(surface.p, surface.w, names)
+    ok = body_part(surface) & region(surface.p, surface.w, names, OVERLAP)
     ground = Ground(surface)
     q, n, w = scatter(surface, ok, SPACING, rng)
     folds = surface.w[:, [names.index("neck_0"), names.index("head")]].sum(1) > .5

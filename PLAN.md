@@ -12,7 +12,8 @@ Details and file hashes are in `CHECKPOINT.md`.
 | Firing effects on other Abrams | Effects show only with the skin | Closed: they always match the skin |
 | Match checks | The user has gone through the list in `CHECKPOINT.md` | Build approved; the user named no single checks |
 | Release `v1.0.1` | The zip is on the GitHub releases page | Done |
-| Bigger summary portrait, closer loading screen | The user approves both in game | First build failed on both; the fix is not tested in game |
+| Match summary card | The user approves it in game | The flat portrait failed twice and is gone. Closer camera and neutral lights: not tested in game |
+| Closer loading screen | The pistol clears the hero name in game | The PR #12 framing is not confirmed in game |
 
 ## Open decision
 

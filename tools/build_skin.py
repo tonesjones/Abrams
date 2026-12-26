@@ -275,7 +275,7 @@ def main():
     if args.skin != "smooth":
         for package in dict.fromkeys((SKINS["fur"][1], compiled)):      # rich holds only what differs from fur
             files.update({n: load() for n, load in read_vpk(package).items()})
-        files.update(scenes.build(read_vpk, write_vpk, resource_id, args.game))
+        files.update(scenes.build(read_vpk, write_vpk, args.game))
     else:
         body = materials[0].removesuffix(".vmat").rpartition("/")[2]
         files.update({n: load() for n, load in read_vpk(compiled).items() if body in n})

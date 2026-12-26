@@ -46,8 +46,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/finish.py` | Breaks up fur rows, lays down stray strands, and ties the face to Abrams' face bones |
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
 | `tools/fur/enrich.py` | Makes the test build: combs the back and shoulders with Blender's hair nodes, bakes shadows, varies the colour. Build it with `--skin rich` |
-| `tools/scenes.py` | Moves the cameras of the post-match and loading screens, and puts the portrait on the match summary tile |
-| `tools/card.py` | Makes the flat card that holds that portrait. Needs Reduced CSDK 12 |
+| `tools/scenes.py` | Moves the cameras of the post-match and loading screens, and relights the match summary tile |
 | `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |
@@ -56,7 +55,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `model_work/rich/` | The test build's meshes and the two textures that differ from the fur skin |
 | `model_work/repaired/`, `import_head/`, `fullbody/accepted_baseline/` | Smooth skin: saved mesh, source GLB, September fit |
 | `model_work/fullbody/stock/` | Stock Abrams, and his clips for previews |
-| `model_work/scenes/` | Stock copies of the two scenes that `scenes.py` changes, and the compiled card |
+| `model_work/scenes/` | Stock copies of the two scenes that `scenes.py` changes |
 | `model_work/templates.vpk` | Hero portraits, and compiled files whose formats the build copies |
 | `release/fur/`, `release/rich/`, `release/repaired/` | Finished zips and previews |
 
