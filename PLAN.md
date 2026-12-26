@@ -12,9 +12,35 @@ Details and file hashes are in `CHECKPOINT.md`.
 | Firing effects on other Abrams | Effects show only with the skin | Closed: they always match the skin |
 | Match checks | The user has gone through the list in `CHECKPOINT.md` | Build approved; the user named no single checks |
 | Release `v1.0.1` | The zip is on the GitHub releases page | Done |
-| Match summary card | The user approves it in game | The flat portrait failed twice and is gone. Closer camera and neutral lights: not tested in game |
-| Closer loading screen | The pistol clears the hero name in game | The PR #12 framing is not confirmed in game |
+| Match summary card | The user approves it in game | Closer camera and neutral lights are in `v1.0.2`. Not confirmed in game |
+| Closer loading screen | The pistol clears the hero name in game | In `v1.0.2`. Not confirmed in game |
 
 ## Open decision
 
 - The book passes through his mouth during the reload. Fix it or leave it?
+
+# Plan: studio review fixes for the rich fur
+
+An independent review on 2026-12-25 graded the rich build 6.5/10. Released as `v1.0.2`. All work is in `tools/fur/`, and `release/fur` must not change.
+Budget: the close model gets no heavier than the 242,160 triangles it had. This replaces the 8% tuft cap.
+
+| Item | Done when | Status |
+|---|---|---|
+| Distance models | At most 110k, 50k and 25k triangles (stock: 78k, 40k, 17k), and no square tuft ends. Now 102k, 50k and 25k | Built, no fault seen in the recordings |
+| Feet and fingers | Short fur to the claws, only soles and pads bare, and the bare skin no brighter than the fur | Done, seen in game |
+| Slits | Less skin visible than now on the arms, back and flanks, then confirmed in game | Done, seen in game |
+| Neck and shoulder edges | Strands lie lower and share one direction | Done, seen in game |
+| Back spikes | Each spike moves as one piece and its base stays in the fur in the run | Built, no fault seen in the recordings |
+| Materials | Roughness varies on fur, bare skin and pistol; the mouth is shaded | Built, no fault seen in the recordings |
+| Close-up fur | Thin strands mixed with the wide ones | Built, no fault seen in the recordings |
+| Eyes | No painted highlights; the gloss makes them | Reverted: in game the pupils went flat black |
+| Lips | The fur edge is broken up | Reverted: in game the short strands looked like stubble |
+| Wrist cuff | The ring is visible over the fur | Done, seen in game |
+| Glow textures | 1024 or smaller | Done, seen in game |
+
+## Next, for v1.0.3
+
+1. Confirm the summary card, the loading screen and frame rate in a real match. If the card's face is too dark, move or
+   turn the Key light in `tools/scenes.py`.
+2. Fix the fur under the chin and under the tail, the sideways tufts on the lower back, the gaps behind the crown, and the toes.
+3. Cut the close model from 241,853 triangles to about 160,000.

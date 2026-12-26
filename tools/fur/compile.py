@@ -63,8 +63,9 @@ def pack(P,N,B_,W,U,F,local):
     q=np.floor(W/W.sum(1,keepdims=True)*255).astype(int);q[np.arange(len(q)),W.argmax(1)]+=255-q.sum(1);v=np.zeros((len(P),28),'u1')
     v[:,:12]=P.astype('<f4').view('u1');v[:,12:16]=(U.astype('<f2') if abs(U).max()>1 else (U*32767).round().astype('<i2')).copy().view('u1');v[:,16:20]=R.pack_frames(N,T,(s>0).astype(np.int64)).astype('<u4')[:,None].view('u1');v[:,20:24]=np.where(q>0,local[B_],0);v[:,24:28]=q
     return P,v,float(np.sqrt(np.linalg.norm(np.cross(e1,e2),axis=1).sum()/max(np.abs(det).sum(),1e-9)))
-def write_donor(guns,skin,detail,fur,horns):
-    """Write the donor from refined meshes: [position, normal, bones, weights, uv, faces] in inches, x forward."""
+def write_donor(guns,skin,detail,fur,horns,models=None):
+    """Write the donor from refined meshes: [position, normal, bones, weights, uv, faces] in inches, x forward.
+    `models` replaces the usual distance models with a ready list of (name, stock meshes, parts); see studio.py."""
     names=Abrams().names
     stock=read_resource(B.STOCK)[2];sk=B.block_value(stock,b'DATA')['m_modelSkeleton'];base=read_resource(R.BASELINE);bc=next(m for m in B.block_value(base[2],b'CTRL')['embedded_meshes'] if m['m_Name']=='abrams_model');bm=kv3_read_block(base[2][bc['m_nDataBlock']].data).value
     known={str(b['m_boneName']):b for m in B.block_value(stock,b'CTRL')['embedded_meshes'][:4] for b in kv3_read_block(stock[m['m_nDataBlock']].data).value['m_skeleton']['m_bones']}
@@ -96,9 +97,9 @@ def write_donor(guns,skin,detail,fur,horns):
         for i in used:
             e=copy.deepcopy(known[names[i]]);I=np.array([float(x) for x in e['m_invBindPose']]).reshape(3,4);q=p[((bb==i)&(ww>1e-3)).any(1)]@I[:,:3].T+I[:,3];lo,hi=q.min(0),q.max(0);e['m_bbox']={'m_vecCenter':[float(x) for x in (lo+hi)/2],'m_vecSize':[float(x) for x in hi-lo]};e['m_flSphereRadius']=float(np.linalg.norm(q,axis=1).max());bl.append(e)
         md['m_skeleton']['m_bones']=bl;md['m_skeleton']['m_nBoneWeightCount']=4;ctrl['m_vertexBuffers']=vbs;ctrl['m_indexBuffers']=ibs;ctrl['m_toolsBuffers']=[];ctrl['m_nDataBlock']=add(b'MDAT',kv3_write_block(md));meshes.append({'mesh':ctrl,'bones':[names[i] for i in used],'hosts':hosts})
-    for name,hosts,parts in guns:emit(name,hosts,parts)
-    emit('face',['abrams_face_model']+[f'abrams_face_model_lod{i}' for i in(1,2,3)],[('sully_fur_detail',detail)]+horns)
-    for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.15,2.8))):
+    for name,hosts,parts in models or guns:emit(name,hosts,parts)
+    if not models:emit('face',['abrams_face_model']+[f'abrams_face_model_lod{i}' for i in(1,2,3)],[('sully_fur_detail',detail)]+horns)
+    for i,(fr,wd) in enumerate(((1,1),(.5,1.45),(.25,2.1),(.15,2.8)) if not models else ()):
         emit(f'body{i}',['abrams_model'+(f'_lod{i}' if i else '')],[('sully_fur_skin',skin)]+[('sully_fur_fur',c) for c in chunks(furlod(fr,wd))])
     add(b'CTRL',kv3_write_block({'refined':True,'materials':[DIR+f'sully_{x}.vmat' for x in('fur_skin','fur_detail','fur_fur','gun','glow_rim','glow_arcs','glow_smoke')],'meshes':meshes}))
     OUT.mkdir(parents=True,exist_ok=True);write_resource(OUT/'donor.vmdl_c',base[1],out);print('donor',(OUT/'donor.vmdl_c').stat().st_size)

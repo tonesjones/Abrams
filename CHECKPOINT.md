@@ -1,6 +1,45 @@
 # Checkpoint: Sully Abrams
 
-## Match summary card: closer camera and neutral lights (2026-12-26, not tested in game)
+## Rich fur, studio review fixes (2026-12-25, released as `v1.0.2`)
+
+`release/rich/Sully_Abrams_Rich.zip` is the current version. `release/fur/` did not change. `tools/fur/enrich.py`
+makes the meshes and textures, and calls the new `tools/fur/studio.py`.
+
+- VPK SHA256: `6a2c959c2fb2e5be4e478c598c05e593dac549873cb87642f13c7441bb4e9f59`
+- Zip SHA256: `3a97d2e09c5c849e7c9e8fe4829c00d19af2007d75db23eef0384806641577b0`
+- To undo it: `git checkout f6e467b -- release/rich model_work/rich tools/fur/enrich.py tools/fur/compile.py`,
+  or install the zip from release `v1.0.1`
+
+**Seen in the user's recordings of this build.** The eyes, upper arm, wrist cuff, glow, charge and leap look right.
+
+**Not confirmed in game.** The user chose to release without these checks: (1) the match summary card (both horns in
+frame, no orange cast, face bright enough), (2) the loading screen (the pistol clears the hero name), (3) frame rate.
+
+- **Dark slits.** Most of the dark pixels were bare skin between clumps, not tuft roots. The skin under the fur is lighter
+  now. `studio.fill()` casts rays from the skin in four poses and adds strands where the skin shows.
+- **Distance models.** Far tufts are 3 triangles that end in a point. The skin, face and glow layers shrink too.
+  Triangles at the four levels: 241,853, 102,128, 49,703 and 24,817. Before: 242,160, 152,642, 109,223 and 91,438.
+  Stock Abrams: 120,628, 78,403, 39,740 and 17,406.
+- **Budget.** The limit is now triangles, not tufts: the close model may not pass 242,160.
+- **Shape.** Fingers and feet have short fur. Each back spike has one set of weights, so it cannot bend. The left wrist
+  is narrower, so that the stock handcuff shows.
+- **Textures.** The glow textures are 512 or 1024 instead of 2048. Roughness varies on the fur, bare skin and pistol.
+
+**Tried and failed in game. Do not repeat:**
+- Removing the painted highlights in the eyes. The gloss alone left the pupils flat black.
+- Short strands on the lip edge. Their shadows looked like stubble.
+
+**Open:** a small patch of square gaps behind the crown, bare toe undersides in the charge, blunt fur under the chin,
+a bare patch under the tail, a few sideways tufts on the lower back, and a close model twice as heavy as stock.
+A second independent review graded this fur 6.8/10. The first gave 6.5.
+
+`enrich.py` needs `bpy`, which has no build for Python 3.14. This build used Python 3.13 with `bpy` 5.3.1. It took
+under 4 minutes with Deadlock open on a 32 GB computer. `build_skin.py --game` also built on the installed game, and both packages
+pass `preview.py check`.
+
+`release/rich/full_before_after.png` and `close_before_after.png` show the `release/fur` build (top) and this one (bottom).
+
+## Match summary card: closer camera and neutral lights (part of `v1.0.2`, not confirmed in game)
 
 In game the PR #12 build still showed the 3D model on the card. **Renaming `hero_root` to `card_root` failed**, and so
 did the flat portrait before it. Do not try to replace the model again. `tools/card.py`, `card.vpk` and the flat
@@ -32,22 +71,22 @@ and the loading screen's scene is byte-identical. Its PR #12 framing is still no
   If it is too dark in game, turn or move the Key (its origin and angles are text) instead of raising it more.
 - **Storage.** Colors are three 32-bit integers in the first buffer. Brightness is three doubles in the second one:
   lumens, the same in an older unit, and the log2 of that.
-- `build_skin.py --game` has not been run with this change, because the session had no copy of the game.
+- `build_skin.py --game` ran with this change on 2026-12-25 and passed `preview.py check`.
 
 `release/fur/summary_card.png` shows PR #12, this build and the rich build as rendered in Blender.
 
 To check in game: (1) both horns and his cheek are inside the card, (2) the orange cast is gone, (3) his face is
 bright enough.
 
-## Rich fur, a separate test build (2026-12-26, not tested in game)
+## Rich fur, first version (seen in game, replaced by the build above)
 
-`release/rich/Sully_Abrams_Rich.zip` is the build below with new fur. `release/fur/` did not change.
-`tools/fur/enrich.py` makes it from `model_work/fur` and saves it in `model_work/rich`.
+In commit `f6e467b`, `release/rich/Sully_Abrams_Rich.zip` is the build in `release/fur/` with new fur.
+`tools/fur/enrich.py` made it from `model_work/fur` and saves it in `model_work/rich`.
 
 - VPK SHA256: `95a085e257d50717a21e425f648e1b279aab13db049caa3ba3cb3aa4350a0ba8`
 - To go back: install `release/fur/Sully_Abrams_Fur.zip`
 
-Previews: `release/rich/full_before_after.png` and `close_before_after.png`. Their lighting is a guess, not Deadlock's.
+In game the clumps, soft spot edges, shading and brightness looked good. Dark slits showed on the upper arm.
 
 - **Clumps.** 5,201 wide tufts on the back, shoulders, upper chest and nape became 5,549 narrower strands that follow
   the skin. Blender's own "Clump Hair Curves" and "Hair Curves Noise" nodes comb them. 552 more tufts fill bare
