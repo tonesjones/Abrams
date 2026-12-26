@@ -1,5 +1,34 @@
 # Checkpoint: Sully Abrams
 
+## Flat portrait on the match summary card, third attempt (2026-12-26, not tested in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is now this test build. The published `v1.0.2` did not change.
+
+- VPK SHA256: `baa1a7e027c497d691de2720d799c5f4d9d852ae8a177bfadd3a9ef6ee463e43`
+- Zip SHA256: `c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`
+- To undo it: `git checkout 83f191b -- release/rich/Sully_Abrams_Rich.zip tools/scenes.py tools/build_skin.py`, delete
+  `model_work/scenes/card.vpk`, or install the zip from release `v1.0.2`
+
+**What `v1.0.2` showed in game.** Both horns fit, the orange cast is gone, and the pistol clears the hero name on the
+loading screen. The card's face is too dark, and the user wants the flat portrait.
+
+**What is different this time.** The first two attempts replaced the hero entity's model, and the 3D model still
+showed. This build leaves that entity alone.
+
+- The scene's floor shadow is a static mesh in the map, not an entity. `scenes.py` turns it into a rectangle with
+  the portrait on it, inside Valve's own compiled mesh file.
+- The camera keeps the PR #12 position, which worked in game, but faces the other way. The hero is 186 inches behind it.
+- The map's bounds in `world.vwrld_c` now enclose the card. Without that the game may not draw it.
+- The placement allows for the 1.18 times enlargement measured in game.
+- `card.vpk` holds the material and textures that `tools/card.py` compiled in commit `d2ca7cf`. The light patching
+  is gone from `scenes.py`; it is in commit `83f191b`.
+
+Against `v1.0.2`, the card's scene changed and four material files are new. `preview.py`'s check passes on this package,
+and `build_skin.py --game` builds on the installed game.
+
+To check in game: (1) the card shows the flat portrait and is not empty, (2) its size and brightness, (3) the "Key
+Player" label and the stats are readable over it. If it is empty, suspect the material or the bounds first.
+
 ## Rich fur, studio review fixes (2026-12-25, released as `v1.0.2`)
 
 `release/rich/Sully_Abrams_Rich.zip` is the current version. `release/fur/` did not change. `tools/fur/enrich.py`
