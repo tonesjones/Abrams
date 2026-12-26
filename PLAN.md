@@ -43,4 +43,6 @@ Budget: the close model gets no heavier than the 242,160 triangles it had. This 
 1. Confirm the summary card, the loading screen and frame rate in a real match. If the card's face is too dark, move or
    turn the Key light in `tools/scenes.py`.
 2. Fix the fur under the chin and under the tail, the sideways tufts on the lower back, the gaps behind the crown, and the toes.
-3. Cut the close model from 241,853 triangles to about 160,000.
+3. Cover the thin bare strip along the soles with short fur, or give it a clear pad colour.
+4. Check whether the trigger passes through his index finger. A reviewer reported it, and nobody has confirmed it. Fix it if so.
+5. Cut the close model from 241,853 triangles to about 160,000.
