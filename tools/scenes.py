@@ -29,6 +29,8 @@ FOV, ASPECT = 40, 284 / 800            # the camera's vertical field of view, an
 ZOOM, ABOUT = 1.18, (.39, .515)        # measured in game: the tile is drawn this much larger, around this point
 TOP, HEIGHT, CENTRE = .0875, .68, .58  # where the portrait should sit, as fractions of the tile
 PORTRAIT = 280 / 380                   # width over height of bull_card_psd
+SOLID = .98                            # the art is plain black from .97 of its height down
+FLOOR = 1.3                            # the black goes on to here, past the tile's bottom edge at 1
 DISTANCE = 60                          # inches from the camera; the scene's lights do not reach it
 
 
@@ -95,15 +97,20 @@ def axes():
 
 
 def corners():
-    """The card in the scene, from its top left clockwise as the camera sees it."""
+    """The card's points in the scene, and where each one is on the art: three rows, each from left to right.
+
+    The third row carries the black at the foot of the art down past the tile, so that no edge shows against
+    the tile's dotted backdrop.
+    """
     ahead, right, up = axes()
     tall = 2 * DISTANCE * math.tan(math.radians(FOV / 2))
     half = HEIGHT * PORTRAIT / ASPECT / 2
     out = []
-    for x, y in ((CENTRE - half, TOP), (CENTRE + half, TOP), (CENTRE + half, TOP + HEIGHT), (CENTRE - half, TOP + HEIGHT)):
-        x, y = (at + (want - at) / ZOOM for want, at in zip((x, y), ABOUT))      # undo the tile's enlargement
-        side, rise = (x - .5) * tall * ASPECT, (.5 - y) * tall
-        out.append([c + DISTANCE * a + side * r + rise * u for c, a, r, u in zip(CAMERA, ahead, right, up)])
+    for y, v in ((TOP, 0), (TOP + HEIGHT * SOLID, SOLID), (FLOOR, SOLID)):
+        for x, u in ((CENTRE - half, 0), (CENTRE + half, 1)):
+            x, down = (at + (want - at) / ZOOM for want, at in zip((x, y), ABOUT))  # undo the tile's enlargement
+            side, rise = (x - .5) * tall * ASPECT, (.5 - down) * tall
+            out.append(([c + DISTANCE * a + side * r + rise * h for c, a, r, h in zip(CAMERA, ahead, right, up)], (u, v)))
     return out
 
 
@@ -119,7 +126,8 @@ def edit(files, name, change):
 
 def show_card(files, resource_id, pack_references):
     """Turn the floor shadow into the card, and move the map's bounds to it so that the game draws it."""
-    points = corners()
+    card = corners()
+    points = [point for point, _ in card]
     low, high = ([f(p[i] for p in points) for i in range(3)] for f in (min, max))
 
     def mesh(blocks):
@@ -127,19 +135,18 @@ def show_card(files, resource_id, pack_references):
         part, = value[b"MDAT"]["m_sceneObjects"]
         draw, = part["m_drawCalls"]
         part["m_vMinBounds"], part["m_vMaxBounds"] = low, high
-        draw["m_nVertexCount"], draw["m_nIndexCount"] = 4, 6
+        draw["m_nVertexCount"], draw["m_nIndexCount"] = 6, 12
         draw["m_material"].value = CARD_MATERIAL
         layout, = value[b"CTRL"]["embedded_meshes"]
         place, tangent = layout["m_vertexBuffers"]
         index, = layout["m_indexBuffers"]
         if [b["m_nElementSizeInBytes"] for b in (place, tangent, index)] != [16, 4, 2]:
             raise SystemExit("the tile's floor shadow has a new layout")
-        uv = ((0, 0), (32767, 0), (32767, 32767), (0, 32767))
-        data = {place["m_nBlockIndex"]: b"".join(struct.pack("<3f2h", *p, *t) for p, t in zip(points, uv)),
+        data = {place["m_nBlockIndex"]: b"".join(struct.pack("<3f2h", *p, *(round(32767 * t) for t in uv)) for p, uv in card),
                 # any direction does: the card lights itself
-                tangent["m_nBlockIndex"]: struct.pack("<I", 0xDAADA932) * 4,
-                index["m_nBlockIndex"]: struct.pack("<6H", 0, 3, 2, 0, 2, 1)}
-        for buffer, count in ((place, 4), (tangent, 4), (index, 6)):
+                tangent["m_nBlockIndex"]: struct.pack("<I", 0xDAADA932) * 6,
+                index["m_nBlockIndex"]: struct.pack("<12H", 0, 2, 3, 0, 3, 1, 2, 4, 5, 2, 5, 3)}
+        for buffer, count in ((place, 6), (tangent, 6), (index, 12)):
             buffer["m_nElementCount"], buffer["m_bMeshoptCompressed"] = count, False
         refs = pack_references([(resource_id(CARD_MATERIAL), CARD_MATERIAL)])
         return [Block(b.typ, data[i] if i in data else kv3_write_block(value[b.typ]) if b.typ in value
