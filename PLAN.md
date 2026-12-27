@@ -10,10 +10,11 @@ Details and hashes are in `CHECKPOINT.md`. "Built" means it passes every check t
 | Materials | Rim light at Valve's level, light through the fur, better horns, claws and eyes | Built |
 | Fur that moves | Chest and rump settle after a landing, and nothing stretches | Built |
 | Ability effects | Charge, leap and siphon in blue and violet, with only colours changed | Built |
-| Sounds | Shots, reload, footsteps, charge; same length and loudness as stock | Built, nobody has heard them |
+| Sounds | Shots, reload, footsteps, charge; same length as stock, and never louder to the ear | Built, nobody has heard them |
 | Hero-select pose | He fits the loading and MVP screens, and the pistol clears the hero name | Built |
 | Reload | The book stays out of his mouth | Built |
 | In game | The user has gone through `release/v2/CHECKLIST.md` | **Open** |
+| Fine or light fur | The user has compared `v2.0` with the finer-fur build in game. A blind review preferred `v1.0.3` to the light one | **Open** |
 | Release `v2.0` | The zip is on the GitHub releases page | Waits for the checks |
 
 Left out on purpose: shop and HUD art, and any change to the glow (the user's choices), and fabric sheen (see `CHECKPOINT.md`).

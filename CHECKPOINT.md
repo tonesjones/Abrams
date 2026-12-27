@@ -7,10 +7,10 @@ Everything below was made in a cloud session with the user's computer off. **Not
 
 | File in `release/v2/` | What it holds | Zip SHA256 | VPK SHA256 |
 |---|---|---|---|
-| `Sully_Abrams_v2.zip` | Everything | `6c66accb689347b674e1a8e2f0c78640e64d5e7819f24f199e9328d300f07cf8` | `b73ea51c410917c88d0fd06ab25effea90bacfd147e1d56943b5f17cfe6acaa1` |
-| `Sully_Abrams_v2_safe.zip` | Only the new fur and materials, which use methods already proven in game | `b354fe0c32d8733474711e6133908246cf128f8b29ef7ec0f6fc8a6189035692` | `96b4fe0b802e4828c8e88819400125cff2aa876b8d012c725d84a496f8ebefbe` |
+| `Sully_Abrams_v2.zip` | Everything | `ec7c3507c8e06b7217d3e88189688c5efa2d700ade5bc262b0def724672d3436` | `37a2946cd92ba08ee2e8dff285ec4cfd2d381ba7a2a74691f352fcb923143d18` |
+| `Sully_Abrams_v2_safe.zip` | Only the new fur, textures and materials. Same file formats and shader switches as `v1.0.3` | `cb54503c319179f9ab3e1f4cc644ab3eccb6b3962d81ee42dc9b3d763d798b67` | `e823cf0f8a0225fb10326e377f0f5eb49c474774425c2a7b9400b3afabb70610` |
 
-- To go back: install the zip from release `v1.0.3`. `build_skin.py --skin rich` still builds that VPK byte for byte.
+- If the safe zip fails too, go back: install the zip from release `v1.0.3`. `build_skin.py --skin rich` still builds that VPK byte for byte.
 - To find a fault: `python tools/build_skin.py --skin v2 --without PART`, with `effects`, `sounds`, `poses` or `motion`.
 - Cloud sessions cannot publish releases or install into Mod Manager.
 
@@ -22,8 +22,23 @@ Everything below was made in a cloud session with the user's computer off. **Not
 | Materials (`studio.materials`) | Rim light .50 on fur and about .34 elsewhere. It was 1.0; Valve gives Abrams about .34. Light through the fur, horns, claws, soles, eyes | Same settings as Abrams' own materials |
 | Motion (`enrich.sway`) | 503 chest tufts follow the tie bones by 12% at most, 1,782 rump tufts the coat tail bones by 20% | The tail uses the same coat bones. The tie bones are new |
 | Effects (`effects.py`) | 70 charge, leap and siphon effects in blue and violet. Only colours differ from stock | The muzzle flash is a replaced effect too |
-| Sounds (`sounds.py`) | 53 new sounds: shots, reload, footsteps, charge steps and impacts | **No.** Never tried |
+| Sounds (`sounds.py`) | 53 new sounds: shots, reload, footsteps, charge steps and impacts. None is over 0.4 dB louder to the ear than stock | **No.** Never tried |
 | Poses (`animation.py`) | A hero-select pose, also on the loading and MVP screens, and the reload without the book in his mouth | **No.** Never tried |
+
+**Blind review (2026-12-27).** A fresh reviewer graded 12 unlabelled picture pairs without knowing which build was which.
+**`v1.0.3` came out ahead, 6.1 to 5.5 out of 10.** `v2.0` won the back of the head (5.5 to 3.5) and the back. It lost the face, front, hands, feet,
+tail, charge, reload and hero screen, mostly for "leaf-like shards". A test build with 242,056 triangles (`BUDGET = 242_160` in `studio.py`,
+`DROP = .0` in `budget.py`, then `enrich.py --dress`) keeps the new back of the head and looks as fine as `v1.0.3` elsewhere, so the triangle cut is the main
+cause. The user has that build as `Sully_Abrams_v2_finer_fur.zip` and compares both in game. It is not in the repo.
+
+Other faults the reviewer named: arm fur fills his open mouth in the charge (also in `v1.0.3`), the chain hangs loose and the book looks jammed into the gun
+hand in the new reload, claws and tufts poke through the grip in the hero pose, and the brow has dark nicks.
+
+Fixed after the review: a shader switch that `v1.0.3` did not have, charge steps that were 8 dB louder to the ear than stock, partial builds that
+overwrote the full zip, and half-made files left by a stopped build.
+
+**The host is still the September Abrams**, as in `v1.0.3`. Compared with the current one it lacks 9 attachments (among them `healthbar`) and 10 bones, and its
+physics and embedded animations differ. The hitboxes are the same. `--game` builds on the current one, which nobody has played with.
 
 **Learned**
 

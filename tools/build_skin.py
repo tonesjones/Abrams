@@ -270,10 +270,12 @@ def extras(without, game):
             import animation
             import effects
             make = animation.build if part == "poses" else effects.recolour
-            try:
-                made = make(lambda name: stock[name]())
-            except KeyError as error:
-                raise SystemExit(f"Valve renamed or removed {error}; build again with --without {part}")
+
+            def load(name, part=part):
+                if name not in stock and name.endswith("_c"):
+                    raise SystemExit(f"Valve renamed or removed {name}; build again with --without {part}")
+                return stock[name]()
+            made = make(load)
         elif game and part == "sounds" and set(made) - set(stock):
             raise SystemExit(f"Valve renamed or removed {min(set(made) - set(stock))}; build again with --without sounds")
         files.update(made)
@@ -281,6 +283,17 @@ def extras(without, game):
 
 
 def main():
+    """Build, and leave no half-made files behind if something stops it."""
+    temporary = set()
+    try:
+        build(temporary)
+    except BaseException:
+        for path in temporary:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def build(temporary):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", type=Path, help="Deadlock install folder; uses its current Abrams as host")
     parser.add_argument("--skin", choices=SKINS, default="smooth")
@@ -294,6 +307,8 @@ def main():
             donor = donor.with_name("donor_still.vmdl_c")
         if set(args.without) == set(EXTRAS):
             zip_name = "Sully_Abrams_v2_safe.zip"
+        elif args.without:                                    # never over the full zip
+            zip_name = f"Sully_Abrams_v2_without_{'_'.join(sorted(set(args.without)))}.zip"
     elif args.without:
         parser.error("--without goes with --skin v2")
     release = args.out or release
@@ -302,12 +317,14 @@ def main():
     if args.game:
         pak = args.game / "game/citadel/pak01_dir.vpk"
         host = release / "current_stock.vmdl_c"
+        temporary.add(host)
         host.write_bytes(read_vpk(pak)[MODEL]())
     digest = hashlib.sha256(host.read_bytes()).hexdigest()
     saved = hashlib.sha256(STOCK.read_bytes()).hexdigest()
     print("host:", host, "(same as saved stock)" if digest == saved else "(DIFFERS from saved stock)")
 
     spliced = release / "abrams.vmdl_c"
+    temporary.add(spliced)
     materials = splice(host, donor, spliced)
     portraits = read_vpk(TEMPLATES)
     files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}

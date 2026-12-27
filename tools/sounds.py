@@ -11,10 +11,10 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from keyvalues3 import binarywriter
 from scipy import signal
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,13 +26,6 @@ OUT = ROOT / "model_work/v2/sounds.vpk"
 SR = 44100
 PEAK = 10 ** (-1 / 20)
 WPN, ABILITY = "sounds/weapons/abrams/", "sounds/abilities/abrams/"
-
-
-# The stock header holds an empty binary blob, which keyvalues3 0.7 reads but cannot write.
-_serialise = binarywriter.BinaryV1UncompressedWriter.value_serialize
-binarywriter.types[bytes] = binarywriter.BinaryType.binary_blob
-binarywriter.BinaryV1UncompressedWriter.value_serialize = lambda self, value: (
-    struct.pack("<i", len(value)) + value if isinstance(value, bytes) else _serialise(self, value))
 
 
 def numbered(stem, count):
@@ -337,6 +330,19 @@ def loudness(x):
     return float(log.rsplit("Integrated loudness:", 1)[1].split("I:")[1].split("LUFS")[0]), "LUFS"
 
 
+def audible(x):
+    """Level in dB as the ear weighs it (A curve). Two clips can match in loudness() while the brighter one stands out more."""
+    f2 = np.fft.rfftfreq(len(x), 1 / SR) ** 2
+    curve = 12194 ** 2 * f2 ** 2 / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2))
+    return 10 * np.log10(((np.abs(np.fft.rfft(x, axis=0)) * curve[:, None]) ** 2).sum() / len(x) ** 2 / x.shape[1] + 1e-20)
+
+
+def darken(x, cut):
+    """Take `cut` dB off everything above about 500 Hz."""
+    low = signal.sosfiltfilt(signal.butter(1, 500, "lowpass", fs=SR, output="sos"), x, axis=0)
+    return low + (x - low) * 10 ** (-cut / 20)
+
+
 def limit(x, ceiling):
     """Look-ahead limiter, then a soft knee that never passes the ceiling."""
     peak = np.abs(x).max(1)
@@ -350,9 +356,6 @@ def limit(x, ceiling):
     knee = .6 * ceiling
     over = np.maximum(np.abs(x) - knee, 0)
     return np.where(over > 0, np.sign(x) * (knee + (ceiling - knee) * np.tanh(over / (ceiling - knee))), x)
-
-
-DRIVES = []            # dB each clip was pushed into the limiter, in MAKERS order
 
 
 def master(x, want):
@@ -374,7 +377,6 @@ def master(x, want):
             continue
         error = loudness(y)[0] - want
         if abs(error) < .35:
-            DRIVES.append(drive)
             return mp3, y
         low, high = (drive, high) if error < 0 else (low, drive)
     sys.exit(f"could not reach {want:.1f}: {error:+.1f} dB off")
@@ -436,27 +438,36 @@ def prove(raw):
           f"largest envelope difference from stock {max(abs(a - b) for a, b in zip(old, new)):.3f}")
 
 
+def make(job):
+    """One new sound, shaped to its stock file. Never louder than stock to the ear, so that nobody gains by hearing it:
+    first the highs come down, then, if that is not enough, the level."""
+    name, raw = job
+    maker, i, size, wet = MAKERS[name]
+    _, _, ctrl, mp3 = unpack(raw)
+    channels, count = ctrl["m_vSound"]["m_nChannels"], ctrl["m_vSound"]["m_nSampleCount"]
+    if ctrl["m_vSound"]["m_nRate"] != SR:
+        raise SystemExit(f"{name} is not {SR} Hz any more")
+    rng, stock = np.random.default_rng(zlib.crc32(name.encode())), decode(mp3, channels)
+    x = maker(rng, i, count / SR)
+    x = np.tanh(2.2 * x / np.abs(x).max())                      # saturation: harmonics on the low end
+    x = room(rng, np.pad(x, (0, max(0, count - len(x))))[:count], channels, size, wet)
+    want, ear = loudness(stock)[0], audible(stock)
+    for cut in 0, 4, 8, 12:
+        new, y = master(darken(x, cut), want)
+        if audible(y) - ear <= .5:
+            break
+    for _ in range(4):
+        if audible(y) - ear <= .5:
+            break
+        want -= audible(y) - ear
+        new, y = master(darken(x, cut), want)
+    return name, pack(raw, new, y)
+
+
 def synthesise(load):
-    """{path: bytes} of the new sounds, each shaped to its stock file."""
-    out = {}
-    for name, (maker, i, size, wet) in MAKERS.items():
-        raw = load(name)
-        _, _, ctrl, mp3 = unpack(raw)
-        channels, count = ctrl["m_vSound"]["m_nChannels"], ctrl["m_vSound"]["m_nSampleCount"]
-        if ctrl["m_vSound"]["m_nRate"] != SR:
-            sys.exit(f"{name} is not {SR} Hz any more")
-        rng = np.random.default_rng(zlib.crc32(name.encode()))
-        x = maker(rng, i, count / SR)
-        x = np.tanh(2.2 * x / np.abs(x).max())                      # saturation: harmonics on the low end
-        x = np.pad(x, (0, max(0, count - len(x))))[:count]
-        try:
-            new, y = master(room(rng, x, channels, size, wet), loudness(decode(mp3, channels))[0])
-        except SystemExit as error:
-            sys.exit(f"{name}: {error}")
-        out[name] = pack(raw, new, y)
-    print(f"limiter drive: median {np.median(DRIVES):.0f} dB, hardest {max(DRIVES):.0f} dB "
-          f"({list(MAKERS)[int(np.argmax(DRIVES))].rpartition('/')[2][:-7]})")
-    return out
+    """{path: bytes} of the new sounds."""
+    with ProcessPoolExecutor(4) as pool:
+        return dict(pool.map(make, [(name, load(name)) for name in MAKERS]))
 
 
 def check(folder):
@@ -464,9 +475,9 @@ def check(folder):
     files = {n: load() for n, load in B.read_vpk(OUT).items()}
     if set(files) != set(MAKERS):
         sys.exit("the package does not hold exactly the sounds listed here")
-    print(f"{'file':44} {'seconds':>7} {'stock':>7} {'loudness':>9} {'stock':>7} {'unit':6} {'peak dB':>7}")
+    print(f"{'file':44} {'seconds':>7} {'stock':>7} {'loudness':>9} {'stock':>7} {'unit':6} {'peak dB':>7} {'to the ear':>10}")
     worst_length = worst_level = 0.0
-    worst_peak, bad, heard = -99.0, [], {}
+    worst_peak, bad, heard, ears = -99.0, [], {}, []
     for name in MAKERS:
         _, _, ctrl, mp3 = unpack(files[name])
         _, _, stock, old = unpack((Path(folder) / name).read_bytes())
@@ -474,16 +485,17 @@ def check(folder):
         y, x = decode(mp3, sound["m_nChannels"]), decode(old, was["m_nChannels"])
         (level, unit), (want, _) = loudness(y), loudness(x)
         peak = 20 * np.log10(np.abs(y).max())
-        length = abs(len(y) / len(x) - 1)
+        length, ear = abs(len(y) / len(x) - 1), audible(y) - audible(x)
         same = all(sound[k] == was[k] for k in ("m_nRate", "m_nChannels", "m_nFormat", "m_nLoopStart", "m_nLoopEnd"))
-        if not (same and len(y) == sound["m_nSampleCount"] and length <= .05 and abs(level - want) <= 1 and peak < -1):
+        if not (same and len(y) == sound["m_nSampleCount"] and length <= .05 and level - want <= 1 and ear <= 1 and peak < -1):
             bad.append(name)
         if old[2000:2400] in mp3 or mp3 == old:
             bad.append(name + " holds stock audio")
-        worst_length, worst_level = max(worst_length, length), max(worst_level, abs(level - want))
+        worst_length, worst_level = max(worst_length, length), max(worst_level, level - want)
+        ears.append(ear)
         worst_peak, heard[name] = max(worst_peak, peak), y
         print(f"{name.rpartition('/')[2][:-7]:44} {len(y) / SR:7.3f} {len(x) / SR:7.3f} {level:9.1f} {want:7.1f} "
-              f"{unit:6} {peak:7.2f}")
+              f"{unit:6} {peak:7.2f} {ear:+10.1f}")
     # variations of one sound must not be near copies of each other
     closest = 1.0
     for a in heard:
@@ -491,7 +503,8 @@ def check(folder):
             if a < b and MAKERS[a][0] is MAKERS[b][0]:
                 m, n = (heard[k].mean(1)[:min(len(heard[a]), len(heard[b]))] for k in (a, b))
                 closest = min(closest, 1 - abs(float(np.corrcoef(m, n)[0, 1])))
-    print(f"{len(files)} files; worst length {worst_length:.2%}, loudness {worst_level:.2f} dB, "
+    print(f"{len(files)} files; worst length {worst_length:.2%}; against stock, loudness at most {worst_level:+.2f} dB "
+          f"and level to the ear {min(ears):+.1f} to {max(ears):+.1f} dB; "
           f"peak {worst_peak:.2f} dBFS; most alike variations differ by {closest:.2f} (1 - correlation)")
     if bad:
         sys.exit(f"failed: {bad}")

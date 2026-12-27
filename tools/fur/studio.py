@@ -305,7 +305,8 @@ def flat_texture(raw, colour):
 
 
 def materials(assets):
-    """Rim light, light through the fur, and no gloss where a surface is fully rough, as Valve sets it for Abrams."""
+    """Rim light and light through the fur. Only textures change: a switch that v1.0.3 did not have could ask for a shader
+    variant that the game lacks, and then he would not be drawn."""
     import compile as C
     from resource_io import Block, kv3_read_block, kv3_write_block
     flat = {name: load() for name, load in B.read_vpk(B.ROOT / "model_work/v2/flat.vpk").items()}
@@ -315,8 +316,6 @@ def materials(assets):
             new["g_tNprTransmissiveColor"] = (f"{name}_through", flat[DIR + "sully_through.vtex_c"], THROUGH[name])
         version, blocks = C.res(assets[f"{DIR}{name}.vmat_c"])[1:]
         data = kv3_read_block(next(b.data for b in blocks if b.typ == b"DATA")).value
-        data["m_intParams"] = sorted(data["m_intParams"] + [{"m_name": "F_NO_SPECULAR_AT_FULL_ROUGHNESS", "m_nValue": 1}],
-                                     key=lambda q: q["m_name"].lower())
         for param in data["m_textureParams"]:
             if param["m_name"] in new:
                 file, raw, colour = new[param["m_name"]]
