@@ -23,7 +23,7 @@ strands there too.
 
 - The card shows the flat portrait, bright, with the stats readable below his chin. The frame cuts off a little of the
   horn on the right, as placed. The "Key Player" and "MVP" labels have not been seen on his card.
-- Frame rate: about 144 to 300 fps on an RTX 4070 Super with a 144 Hz monitor, and it felt fine. Slower graphics cards are untested.
+- The game ran smoothly. Performance on slower computers is untested.
 - The dark slits are gone up close, and the cuff and back spikes look right from behind.
 - From the player's view the trigger does not show through his finger. That item is closed.
 
