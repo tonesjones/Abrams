@@ -10,7 +10,6 @@ from pathlib import Path
 
 import keyvalues3 as kv3
 from keyvalues3 import binaryreader as _reader
-from keyvalues3 import binarywriter as _writer
 
 # Since late 2026 Deadlock's files use two value types that keyvalues3 0.7 does not know. Both carry
 # no data. It also reads signed bytes as unsigned. Reference: BinaryKV3.cs in ValveResourceFormat.
@@ -19,12 +18,6 @@ if 26 not in _reader.BinaryType._value2member_map_:
                                  | {"uint32_zero": 26, "uint32_one": 27})
     _reader._kv3_readers.update({26: lambda _: 0, 27: lambda _: 1})
 _reader._kv3_readers[_reader.BinaryType.int8] = lambda c: (_reader._read_uint8(c) ^ 0x80) - 0x80
-
-# It cannot write raw bytes either, which animation clips hold. In the encoding it writes, they are a length and the data.
-_writer.types[bytes] = _reader.BinaryType.binary_blob
-_write_value = _writer.BinaryV1UncompressedWriter.value_serialize
-_writer.BinaryV1UncompressedWriter.value_serialize = lambda self, value: (
-    bytearray(struct.pack("<i", len(value)) + value) if isinstance(value, bytes) else _write_value(self, value))
 
 
 @dataclass

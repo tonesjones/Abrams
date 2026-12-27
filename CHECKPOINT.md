@@ -1,72 +1,41 @@
 # Checkpoint: Sully Abrams
 
-## Start here: `v2.0`, built 2026-12-27, not yet seen in game
+## Start here: `v1.0.4`, built 2026-12-27, waiting for the user's check in game
 
-Everything below was made in a cloud session with the user's computer off. **Nothing in `v2.0` has been loaded by Deadlock yet.**
-`v1.0.3` is still the published version. Next: the user goes through `release/v2/CHECKLIST.md`.
+`release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and nothing else. `v1.0.3` is still the published version.
 
-| File in `release/v2/` | What it holds | Zip SHA256 | VPK SHA256 |
-|---|---|---|---|
-| `Sully_Abrams_v2.zip` | Everything | `ec7c3507c8e06b7217d3e88189688c5efa2d700ade5bc262b0def724672d3436` | `37a2946cd92ba08ee2e8dff285ec4cfd2d381ba7a2a74691f352fcb923143d18` |
-| `Sully_Abrams_v2_safe.zip` | Only the new fur, textures and materials. Same file formats and shader switches as `v1.0.3` | `cb54503c319179f9ab3e1f4cc644ab3eccb6b3962d81ee42dc9b3d763d798b67` | `e823cf0f8a0225fb10326e377f0f5eb49c474774425c2a7b9400b3afabb70610` |
+- VPK SHA256: `9f69053081f63377ec22012818c43691c109402e1f1eb623b7ba1f8ba78330c1`
+- Zip SHA256: `fa5d23f52f3453470ad39fdd73fe3a07b3a4732ac53228d03b621d503a60ecbe`
+- To undo it: `git checkout 3874619 -- release/rich model_work/rich tools`, or install the zip from release `v1.0.3`
 
-- If the safe zip fails too, go back: install the zip from release `v1.0.3`. `build_skin.py --skin rich` still builds that VPK byte for byte.
-- To find a fault: `python tools/build_skin.py --skin v2 --without PART`, with `effects`, `sounds`, `poses` or `motion`.
-- Cloud sessions cannot publish releases or install into Mod Manager.
+Against `v1.0.3`, the fur and skin meshes and three textures differ (fur, skin, and a trace in the mouth's shadows). Abilities, sounds, poses, pistol,
+glow and materials are the same files. Triangles: 242,057 up close (241,853 before), and the same as before at the other three levels.
 
-**What is new, and what could go wrong**
+- **Back of the head.** Its fur was wide tufts with square ends. `NAPE` and `CROWN` in `enrich.py` lay down narrow strands that end in a point, and
+  they get short and flat towards the horns.
+- **The rest of the coat** is grown again the same way as before. Fur that is never seen is left out (`budget.py`).
 
-| Part | Change | Proven in game before? |
-|---|---|---|
-| Fur (`enrich.py`, `budget.py`) | 159,897 triangles up close instead of 241,853, and less bare skin overall in all six review poses. New nape and crown | Same method, new shape |
-| Materials (`studio.materials`) | Rim light .50 on fur and about .34 elsewhere. It was 1.0; Valve gives Abrams about .34. Light through the fur, horns, claws, soles, eyes | Same settings as Abrams' own materials |
-| Motion (`enrich.sway`) | 503 chest tufts follow the tie bones by 12% at most, 1,782 rump tufts the coat tail bones by 20% | The tail uses the same coat bones. The tie bones are new |
-| Effects (`effects.py`) | 70 charge, leap and siphon effects in blue and violet. Only colours differ from stock | The muzzle flash is a replaced effect too |
-| Sounds (`sounds.py`) | 53 new sounds: shots, reload, footsteps, charge steps and impacts. None is over 0.4 dB louder to the ear than stock | **No.** Never tried |
-| Poses (`animation.py`) | A hero-select pose, also on the loading and MVP screens, and the reload without the book in his mouth | **No.** Never tried |
+In `review.py` less bare skin shows overall in all six poses (6.8 to 8.0%, before 7.1 to 8.2%). The neck shows a little more in the idle, run, leap and
+reload (at most 5.5%, before 4.7%), and the crown in the melee (2.1%, before none).
 
-**Blind review (2026-12-27).** A fresh reviewer graded 12 unlabelled picture pairs without knowing which build was which.
-**`v1.0.3` came out ahead, 6.1 to 5.5 out of 10.** `v2.0` won the back of the head (5.5 to 3.5) and the back. It lost the face, front, hands, feet,
-tail, charge, reload and hero screen, mostly for "leaf-like shards". A test build with 242,056 triangles (`BUDGET = 242_160` in `studio.py`,
-`DROP = .0` in `budget.py`, then `enrich.py --dress`) keeps the new back of the head and looks as fine as `v1.0.3` elsewhere, so the triangle cut is the main
-cause. The user has that build as `Sully_Abrams_v2_finer_fur.zip` and compares both in game. It is not in the repo.
-
-Other faults the reviewer named: arm fur fills his open mouth in the charge (also in `v1.0.3`), the chain hangs loose and the book looks jammed into the gun
-hand in the new reload, claws and tufts poke through the grip in the hero pose, and the brow has dark nicks.
-
-Fixed after the review: a shader switch that `v1.0.3` did not have, charge steps that were 8 dB louder to the ear than stock, partial builds that
-overwrote the full zip, and half-made files left by a stopped build.
-
-**The host is still the September Abrams**, as in `v1.0.3`. Compared with the current one it lacks 9 attachments (among them `healthbar`) and 10 bones, and its
-physics and embedded animations differ. The hitboxes are the same. `--game` builds on the current one, which nobody has played with.
-
-**Learned**
-
-- The game plays `models/heroes_wip/abrams/clips/*.vnmclip_c`. The 300 clips inside the model are an older copy. A still clip such as
-  `ui_hero_select` keeps every bone as plain numbers. `animation.py check` reads and writes all 274 stock clips.
-- `weaponPivot` hangs from `root_motion`, not from the hand. A pose that moves the hand must carry it along.
-- `pbr.slang` in the public dump holds setting names and defaults, but not the lighting itself. `preview.py game` is fitted to one
-  screenshot by eye. Do not judge brightness by it.
-- `F_SHEEN` was left out: if the game lacks that shader variant, the whole coat could fail to draw.
-- `meshoptimizer`'s Python wrapper passes sizes as 32 bits and can crash. `studio.simplify` passes exact types.
-- A slit between his lower lid and cheek showed the white of the eye. The eyeball's underside is now painted like the lid.
-- Deadlock uses `bull_muzzle_flash` for breaking cars as well, so those have flashed blue since `v1.0.0`.
-
-**Open:** in fast moves (melee, parry, the dive) a corner of the book still clips his cheek, by up to 5 inches for a few frames. His neck shows slightly
-more skin than `v1.0.3` in the run, leap and reload (up to 3.4%), and his crown in the melee (3%). On the
-hero screens the fur of his raised forearm points at the camera and looks a little scaly.
-
-**To repeat it:** `tools/export_stock.py` copies the stock files out of an installed game. Never commit what it writes. Then run
-`tools/fur/enrich.py`, `tools/effects.py`, `tools/sounds.py` and `tools/animation.py`, the last three with the unpacked export's folder, and
-`build_skin.py --skin v2`. `tools/fur/review.py` draws and scores the result; `release/v2/score.txt` has the figures.
-
-## `v1.0.3` (published 2026-12-27)
-
-`v1.0.3` is published. It is `v1.0.2` plus the flat portrait on the match summary card, which the user approved after playing
-matches with it. `release/rich/Sully_Abrams_Rich.zip` is the published file, SHA256
-`c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`.
+To check in game: (1) the back of his head, (2) the neck in the run and the leap, for bare skin, (3) that it runs as smoothly as `v1.0.3`.
 
 Cloud sessions cannot create releases. Publish from the user's computer with `gh release create`, once they say to.
+
+**`v2.0` was tried and dropped (2026-12-27).** The user played it and saw no improvement. It is in commit `9748ec0`. What it taught:
+
+- **Recoloured ability effects failed.** With the 70 files of `effects.py` installed, siphon drew nothing at all, though it did its damage. The files matched
+  stock field by field, so the likely cause is the rewritten encoding, but that is not proven. The two pistol effects from `gun.py` are written the same way and do
+  work. Do not ship rewritten stock effects without a test in game.
+- **Replaced sounds load.** The game plays files made by that commit's `sounds.py`. The user called the gun sounds a downgrade and wants stock sounds.
+- **A lighter coat looks worse.** At 160,000 triangles most tufts are single blades, which look like leaves on his lower back in game. A blind review scored it
+  5.5 against 6.1 for `v1.0.3`. Keep `BUDGET` at 242,160.
+- The game plays `models/heroes_wip/abrams/clips/*.vnmclip_c`, not the clips inside the model. `animation.py` in that commit reads and writes them. Its hero pose
+  and reload were never confirmed in game.
+- `F_SHEEN`, or any shader switch that `v1.0.3` lacks, could stop him being drawn. Leave them alone.
+
+**Seen in the user's recording, not fixed:** below his waist, wide flat tufts look like plates from behind. `v1.0.3` has them too: `region()` in `enrich.py` stops the
+new strands at a height of 63 inches.
 
 **Confirmed in game by the user, 2026-12-26 and 27**
 

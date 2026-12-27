@@ -1,9 +1,9 @@
 """Step 7: natural clumps on the back and shoulders, soft shadows and colour variation. Needs `pip install bpy`.
 
-    python tools/fur/enrich.py            # model_work/fur -> model_work/v2
+    python tools/fur/enrich.py            # model_work/fur -> model_work/rich
     python tools/fur/enrich.py --draft    # the same without baked shadows, to judge the shape sooner
     python tools/fur/enrich.py --dress    # only the shadows, colours and textures, on the last coat it grew
-    python tools/build_skin.py --skin v2
+    python tools/build_skin.py --skin rich
 
 Reads the finished fur skin and never changes it, so it can be run again after changing a setting.
 Units are inches in Abrams' own space: x forward, y left, z up.
@@ -26,7 +26,7 @@ from refine import (CARD, CARD_FACES, POSES, Skin, bare_spots, body_part, carry,
                     unit)
 from scipy.spatial import cKDTree
 
-SOURCE, OUT = ROOT / "model_work/fur", ROOT / "model_work/v2"
+SOURCE, OUT = ROOT / "model_work/fur", ROOT / "model_work/rich"
 WORK = ROOT / "model_work/fur/work/coat.npz"
 # clumps
 SPACING = .76                    # inches between strand roots; sets the triangle count
@@ -37,14 +37,12 @@ LIFT = 1.0, 1.7                  # inches the middle of a strand stands off the 
 STEPS = 9
 OVERLAP = 3.0                    # inches the new strands reach over the old coat, to hide the square root ends there
 # the nape and the crown: short, narrow strands that end in a point. Wide ones look like tiles there
-NAPE = dict(spacing=.48, length=(6.6, 9.4), width=(.44, .70), lift=(.70, 1.15), tip=.16)
-CROWN = dict(spacing=.36, length=(4.6, 6.8), width=(.42, .66), lift=(.22, .48), tip=.14)
+NAPE = dict(spacing=.48, length=(6.6, 9.4), width=(.54, .86), lift=(.70, 1.15), tip=.16)
+CROWN = dict(spacing=.36, length=(4.6, 6.8), width=(.52, .80), lift=(.22, .48), tip=.14)
 HORNS, COLLAR = np.array([5.0, 7.0]), (2.7, 5.5)     # where they stand (x, y), and the reach over which fur shrinks towards them
 STRAY = .55                      # cosine: a tuft that points further from its neighbours than this is laid down again
 # a few longer strands break up the outline
 FLYAWAY = dict(spacing=3.2, length=(6.5, 9.0), width=(.35, .60), lift=(1.5, 2.3), tip=.10)
-# cloth bones, how far from them fur follows (inches), and the largest share. tie_1 on down hang almost free
-SWAY = ((("tie_1", "tie_2", "tie_end"), 9.0, .16), (("tail_4", "tail_5"), 14.0, .45))
 # shadows
 SHADE_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 REACH, SAMPLES = 16.0, 48        # inches a surface can cast its shadow
@@ -426,23 +424,6 @@ def shade_skin(assets, skin, factor):
     return colour * raster(skin, factor)
 
 
-def sway(coat, abrams):
-    """Let the game's cloth simulation stir some fur. Abrams' tie hangs over this chest, and his coat tails start
-    at this rump. A tuft gives a small share of its weight to the nearest one or two of their bones."""
-    names, middle = abrams.names, coat.p[:, 2:6].mean(1)
-    body = coat.w[:, [i for i, n in enumerate(names) if n.startswith(("spine", "pelvis"))]].sum(1)
-    for bones, reach, most in SWAY:
-        index = [names.index(b) for b in bones]
-        at = abrams.bind[index][:, :3, 3]
-        d = np.linalg.norm(middle[:, None] - at, axis=2)
-        share = most * np.exp(-(d.min(1) / reach) ** 2) * body
-        near = np.exp(-(d - d.min(1, keepdims=True)) / 3)
-        near /= near.sum(1, keepdims=True)
-        coat.w *= 1 - share[:, None]
-        coat.w[:, index] += near * share[:, None]
-        print(f"  sway: {(share > .02).sum()} tufts follow {bones[0]} to {bones[-1]}, by {share.max():.0%} at most")
-
-
 def load():
     """The saved fur skin: its meshes and its textures."""
     saved = {name: (hosts, parts) for name, hosts, parts in saved_meshes(SOURCE / "donor.vmdl_c", True)}
@@ -504,8 +485,6 @@ def dress(draft=False):
     face_fur = (w[:, names.index("head")] + studio.group(w, names, "jaw", "lid", "aboveeye", "forehead", "brow") > .5) \
         & (z["p"][:, :2].mean(1)[:, 0] > 3)
     root = z["p"][:, :2].mean(1)
-    # the forearm he raises beside his face on the hero screens; from behind, budget.py's views hardly see it
-    face_fur |= studio.group(w, names, "arm_lower_R", "elbow_helper_R") > .5
     glow = sum(len(m[5]) for _, m in horns + saved["gun"][1][1:]) * studio.CLOSE_GLOW
     others = len(detail[5]) + len(saved["gun"][1][0][1][5]) + 22_404 + int(glow) + studio.CLOSE_SKIN + 100   # 22,404: stock book
     keep, whole = budget.share_out(seen, studio.BUDGET - others, face_fur,
@@ -542,21 +521,12 @@ def dress(draft=False):
     # the bare skin of hands and feet was brighter and stronger in colour than the fur beside it
     paw = studio.bare(skin, names)[:, None]
     light = np.clip(SKIN[0] + SKIN[1] * a_skin / np.percentile(a_skin, 90), 0, 1)[:, None]
-    sole = studio.soles(skin, names)[:, None]
-    tint = (1 - paw + paw * PAW) * (1 - sole + sole * studio.PAD)
-    skin_colour, _ = studio.keratin(shade_skin(assets, skin, light * tint), skin)
-    write("sully_fur_skin", skin_colour)
+    write("sully_fur_skin", shade_skin(assets, skin, light * (1 - paw + paw * PAW)))
     studio.textures(assets, skin, detail, a_detail, names)
-    studio.materials(assets)
     OUT.mkdir(parents=True, exist_ok=True)
     C.OUT = OUT
     guns = [(name, hosts, parts) for name, (hosts, parts) in saved.items() if name.startswith("gun")]
-    # twice: as it is, for build_skin.py --without motion, and with fur that borrows Abrams' cloth bones
-    for name in "donor_still.vmdl_c", "donor.vmdl_c":
-        C.write_donor(guns, skin, detail, coat.mesh(), horns, studio.models(guns, skin, detail, coat.mesh(), horns, whole, seen[keep]))
-        if name != "donor.vmdl_c":
-            (OUT / "donor.vmdl_c").replace(OUT / name)
-            sway(coat, abrams)
+    C.write_donor(guns, skin, detail, coat.mesh(), horns, studio.models(guns, skin, detail, coat.mesh(), horns, whole, seen[keep]))
     # only what differs; build_skin.py takes the rest from the fur skin
     B.write_vpk(OUT / "assets.vpk", {k: v for k, v in C.assets.items() if assets.get(k) != v})
 

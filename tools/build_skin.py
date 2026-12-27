@@ -2,16 +2,12 @@
 
     pip install keyvalues3
     python tools/build_skin.py
-    python tools/build_skin.py --skin v2
-    python tools/build_skin.py --skin v2 --without effects sounds poses motion
+    python tools/build_skin.py --skin fur
     python tools/build_skin.py --skin fur --game "C:/Program Files (x86)/Steam/steamapps/common/Deadlock"
 
 Without --game the stock model saved in this repo (September 2026) is the host.
 With --game the host is read from the installed game, so animations, hitboxes
 and the anim graph match the current patch. The game's files are only read.
-
---without leaves out parts of v2. The game had loaded nothing like them when v2 was made, so if something is
-wrong, leave them out one at a time to find it. All of them together make the "safe" zip.
 """
 import argparse
 import copy
@@ -40,11 +36,7 @@ SKINS = {
             ROOT / "release/fur", "Sully_Abrams_Fur.zip"),
     "rich": (ROOT / "model_work/rich/donor.vmdl_c", ROOT / "model_work/rich/assets.vpk",
              ROOT / "release/rich", "Sully_Abrams_Rich.zip"),
-    "v2": (ROOT / "model_work/v2/donor.vmdl_c", ROOT / "model_work/v2/assets.vpk",
-           ROOT / "release/v2", "Sully_Abrams_v2.zip"),
 }
-# parts of v2 that can be left out: packages in model_work/v2 laid over the rest, except motion, which is in the meshes
-EXTRAS = "effects", "sounds", "poses", "motion"
 VPK_NAME = "pak69_dir.vpk"
 RESOURCE_ID_SEED = 0xEDABCDEF
 
@@ -258,81 +250,31 @@ def splice(host_path, donor_path, out_path):
     return materials
 
 
-def extras(without, game):
-    """The parts of v2 that lie over the skin. With `game`, effects and poses are made again from the installed files."""
-    folder, files = SKINS["v2"][0].parent, {}
-    stock = read_vpk(game / "game/citadel/pak01_dir.vpk") if game else {}
-    for part in EXTRAS[:-1]:
-        if part in without:
-            continue
-        made = {n: load() for n, load in read_vpk(folder / f"{part}.vpk").items()}
-        if game and part in ("effects", "poses"):
-            import animation
-            import effects
-            make = animation.build if part == "poses" else effects.recolour
-
-            def load(name, part=part):
-                if name not in stock and name.endswith("_c"):
-                    raise SystemExit(f"Valve renamed or removed {name}; build again with --without {part}")
-                return stock[name]()
-            made = make(load)
-        elif game and part == "sounds" and set(made) - set(stock):
-            raise SystemExit(f"Valve renamed or removed {min(set(made) - set(stock))}; build again with --without sounds")
-        files.update(made)
-    return files
-
-
 def main():
-    """Build, and leave no half-made files behind if something stops it."""
-    temporary = set()
-    try:
-        build(temporary)
-    except BaseException:
-        for path in temporary:
-            path.unlink(missing_ok=True)
-        raise
-
-
-def build(temporary):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", type=Path, help="Deadlock install folder; uses its current Abrams as host")
     parser.add_argument("--skin", choices=SKINS, default="smooth")
     parser.add_argument("--out", type=Path, help="write the zip here instead of the skin's release folder")
-    parser.add_argument("--without", nargs="+", choices=EXTRAS, default=[], metavar="PART",
-                        help="v2 only: leave out " + ", ".join(EXTRAS))
     args = parser.parse_args()
     donor, compiled, release, zip_name = SKINS[args.skin]
-    if args.skin == "v2":
-        if "motion" in args.without:
-            donor = donor.with_name("donor_still.vmdl_c")
-        if set(args.without) == set(EXTRAS):
-            zip_name = "Sully_Abrams_v2_safe.zip"
-        elif args.without:                                    # never over the full zip
-            zip_name = f"Sully_Abrams_v2_without_{'_'.join(sorted(set(args.without)))}.zip"
-    elif args.without:
-        parser.error("--without goes with --skin v2")
     release = args.out or release
     release.mkdir(parents=True, exist_ok=True)
     host = STOCK
     if args.game:
         pak = args.game / "game/citadel/pak01_dir.vpk"
         host = release / "current_stock.vmdl_c"
-        temporary.add(host)
         host.write_bytes(read_vpk(pak)[MODEL]())
     digest = hashlib.sha256(host.read_bytes()).hexdigest()
     saved = hashlib.sha256(STOCK.read_bytes()).hexdigest()
     print("host:", host, "(same as saved stock)" if digest == saved else "(DIFFERS from saved stock)")
 
     spliced = release / "abrams.vmdl_c"
-    temporary.add(spliced)
     materials = splice(host, donor, spliced)
     portraits = read_vpk(TEMPLATES)
     files = {n: load() for n, load in portraits.items() if n.startswith("panorama/")}
     if args.skin != "smooth":
         for package in dict.fromkeys((SKINS["fur"][1], compiled)):      # rich holds only what differs from fur
             files.update({n: load() for n, load in read_vpk(package).items()})
-        if args.skin == "v2":
-            files.update(extras(args.without, args.game))
         files.update(scenes.build(read_vpk, write_vpk, resource_id, pack_references, args.game))
     else:
         body = materials[0].removesuffix(".vmat").rpartition("/")[2]

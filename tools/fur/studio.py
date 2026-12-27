@@ -16,10 +16,10 @@ from refine import Skin, body_part, carry, unit
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
-BUDGET = 160_000                 # triangles of the close model, with pistol and book. Stock Abrams has 120,628
+BUDGET = 242_160                 # triangles of the close model, with pistol and book. At 160,000 the fur looked like leaves in game
 TUFTS = 30_000                   # tufts to grow before budget.py picks the ones worth keeping
 SINK = .6                        # inches the back spikes move into the fur
-CLOSE_SKIN = 11_000              # triangles of the skin up close, nearly all of it hidden by fur
+CLOSE_SKIN = 13_000              # triangles of the skin up close, nearly all of it hidden by fur
 CLOSE_GLOW = .6                  # share of the smooth glow layers' triangles kept up close
 # distance models: share of the tufts, how much wider they are, then triangles of skin, face, each glow layer, pistol
 FAR = ((.80, 1.45, 11_000, 4_500, .50, 3_154), (.36, 1.9, 6_500, 2_200, .25, 3_154), (.19, 2.3, 3_300, 900, .10, 1_900))
@@ -277,87 +277,6 @@ def models(guns, skin, detail, fur, horns, whole, seen):
     return out
 
 
-# ---- materials ----
-
-# How much of the game's rim light each part takes. Until v2 it was all of it, which drew a pale line round
-# every tuft; Valve gives Abrams' coat .345 and his head .327. The fur gets more, because its edge is what looks soft.
-RIM = {"sully_fur_fur": .50, "sully_fur_skin": .35, "sully_fur_detail": .33}
-# Light that comes through the tips when the sun is behind him, in sRGB. As strong as on Valve's coat, but teal
-THROUGH = {"sully_fur_fur": (.14, .40, .42)}
-PAD = np.array([.52, .30, .36])  # the soles against the teal skin: slate, like the claws
-
-
-def flat_texture(raw, colour):
-    """One of Valve's 4x4 textures with another colour: two channels (BC5) or red, green, blue (BC7)."""
-    import etcpak
-    size, value = struct.unpack_from("<I", raw)[0], np.array(colour)
-    if len(value) == 2:
-        block = b"".join(bytes([int(round(v * 255))] * 2) + bytes(6) for v in value)
-    else:
-        block = etcpak.compress_bc7(np.tile(np.r_[(value * 255).round(), 255].astype("u1"), (4, 4, 1)).tobytes(), 4, 4)
-        value = to_linear(value)
-    if len(raw) - size != 16:
-        raise SystemExit("this is not a 4x4 texture")
-    data = next(b.data for b in preview.resource(raw[:size]) if b.typ == b"DATA")
-    head, at = bytearray(raw[:size]), raw[:size].index(data)
-    struct.pack_into(f"<{len(value)}f", head, at + 4, *value)
-    return bytes(head) + block
-
-
-def materials(assets):
-    """Rim light and light through the fur. Only textures change: a switch that v1.0.3 did not have could ask for a shader
-    variant that the game lacks, and then he would not be drawn."""
-    import compile as C
-    from resource_io import Block, kv3_read_block, kv3_write_block
-    flat = {name: load() for name, load in B.read_vpk(B.ROOT / "model_work/v2/flat.vpk").items()}
-    for name, rim in RIM.items():
-        new = {"g_tTintMaskRimLightMask": (f"{name}_rim", flat[DIR + "sully_rim.vtex_c"], (1.0, rim))}
-        if name in THROUGH:
-            new["g_tNprTransmissiveColor"] = (f"{name}_through", flat[DIR + "sully_through.vtex_c"], THROUGH[name])
-        version, blocks = C.res(assets[f"{DIR}{name}.vmat_c"])[1:]
-        data = kv3_read_block(next(b.data for b in blocks if b.typ == b"DATA")).value
-        for param in data["m_textureParams"]:
-            if param["m_name"] in new:
-                file, raw, colour = new[param["m_name"]]
-                param["m_pValue"].value = f"{DIR}{file}.vtex"
-                C.assets[f"{DIR}{file}.vtex_c"] = flat_texture(raw, colour)
-        names = dict.fromkeys(str(t["m_pValue"].value) for t in data["m_textureParams"])
-        made = {b"DATA": kv3_write_block(data), b"RERL": B.pack_references([(B.resource_id(n), n) for n in names])}
-        C.assets[f"{DIR}{name}.vmat_c"] = C.raw_of(version, [Block(b.typ, made.get(b.typ, b.data)) for b in blocks])
-
-
-def soles(skin, names):
-    """1 on the bare undersides of his feet."""
-    full = Skin(*skin[:4], skin[5], len(names))
-    under = np.clip((-skin[1][:, 2] - .25) / .35, 0, 1) * np.clip((1.6 - skin[0][:, 2]) / .8, 0, 1)
-    return body_part(full) * (group(full.w, names, "ankle", "ball") > .5) * under
-
-
-def horns_and_claws(skin):
-    """Which skin points are horn, and which are claw or back spike: loose pieces, told apart by height and place."""
-    label = pieces(skin)
-    body = np.bincount(label).argmax()
-    horn, claw = np.zeros(len(label), bool), np.zeros(len(label), bool)
-    for k in np.unique(label[label != body]):
-        m = label == k
-        (horn if skin[0][m, 2].mean() > 108 and abs(skin[0][m, 1].mean()) > 3 else claw)[m] = True
-    return horn, claw
-
-
-def keratin(colour, skin):
-    """Horns with deeper ridges, dark roots and pale worn tips; claws and spikes with less of the blotchy shine."""
-    horn, claw = horns_and_claws(skin)
-    masks = raster(skin, np.c_[horn, claw].astype(float))
-    grey = colour @ [.2126, .7152, .0722]
-    fine, broad = gaussian_filter(grey, 2), gaussian_filter(grey, 26)
-    ridge = np.clip(fine / np.maximum(broad, .02), .5, 1.6)[..., None]
-    tone = np.clip(broad / np.quantile(broad[masks[..., 0] > .9], .9), 0, 1.2)[..., None]     # pale at the tip
-    better = colour * ridge ** .9 * (.62 + .48 * tone)
-    out = colour + (better - colour) * masks[..., :1]
-    calm = gaussian_filter(colour, (5, 5, 0)) * ridge ** .45 * .82
-    return np.clip(out + (calm - out) * masks[..., 1:], 0, 1), masks
-
-
 # ---- textures ----
 
 def raster(skin, value, size=1024):
@@ -427,15 +346,7 @@ def textures(assets, skin, detail, openness, names):
     normal("sully_gun_n", a, 0, .025 * line, a[..., 3] + .035 * grain(8, 26, 26) + .015 * line)
 
     # The painted highlights in the eyes stay: in game the gloss alone left the pupils flat black.
-    half, c = SIZE // 2, eyes(colour("sully_fur_detail"))
-    # a slit between lower lid and cheek shows the underside of the eyeball: paint that in the lid's colour
-    from finish import EYES
-    ball = (detail[4][:, 0] > .5) & (detail[4][:, 1] < .5)
-    rel = detail[0] - EYES[(detail[0][:, 1] < 0).astype(int)]
-    drop = np.degrees(np.arctan2(-rel[:, 2], np.hypot(rel[:, 0], rel[:, 1])))
-    under = np.clip((drop - 30.5) / 3, 0, 1) * ball
-    lid = raster([*detail[:5], detail[5][ball[detail[5]].all(1)]], under)[:half, half:]
-    c[:half, half:] = c[:half, half:] * (1 - lid) + np.array([.004, .105, .105]) * lid
+    half, c = SIZE // 2, colour("sully_fur_detail")
     inside = (detail[4][:, 0] < .5) & (detail[4][:, 1] < .5)       # teeth, gums and tongue
     shade = np.ones(len(detail[0]))
     shade[inside] = .62 + .38 * np.clip(openness[inside] / max(np.percentile(openness[inside], 92), .02), 0, 1)
@@ -445,21 +356,6 @@ def textures(assets, skin, detail, openness, names):
            C.pyramid(c, lambda q: np.dstack([(to_srgb(q) * 255).round(), np.zeros(q.shape[:2])]).astype("u1")))
     for name, levels in ("rim", 2), ("smoke", 2), ("arcs", 1):
         C.assets[f"{DIR}sully_glow_{name}.vtex_c"] = smaller(assets[f"{DIR}sully_glow_{name}.vtex_c"], levels)
-
-
-def eyes(c):
-    """A dark ring round the iris, a second colour inside it, and eyeballs that darken towards their edge."""
-    c, half = c.copy(), SIZE // 2
-    y, x = (np.mgrid[:half, :half] + .5) / half * 2 - 1
-    iris = c[half:, :half]
-    far = np.hypot(x, y)
-    keep = np.clip((iris.max(2) - .82) / .1, 0, 1)[..., None]            # the painted highlights stay as they are
-    ring = np.exp(-((far - .95) / .10) ** 2)[..., None]
-    inner = np.exp(-((far - .60) / .09) ** 2)[..., None]                  # just outside the pupil
-    new = iris * (1 - .75 * ring) * (1 + .15 * inner) + np.array([.02, .11, .10]) * inner * np.clip(gaussian_filter(iris.sum(2), 6)[..., None] / .30, 0, 1)
-    c[half:, :half] = new * (1 - keep) + iris * keep
-    c[:half, half:] *= (1 - .42 * np.clip((far - .45) / .55, 0, 1) ** 2)[..., None] * [1, .985, .97]
-    return np.clip(c, 0, 1)
 
 
 def smaller(raw, levels):

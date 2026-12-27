@@ -14,7 +14,7 @@ POSES = (("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7)
          ("ability_leap_smash", .3), ("melee_quick_1", .4), ("reload_run_round", .5), ("slide_forward", .5))
 WIDTH, PIXELS = 150.0, 900       # inches across a picture, and its size: 6 pixels to the inch
 TILTS = (-35, .3), (0, 1.0), (22, 1.5), (60, .5)      # camera height in degrees, and what a pixel counts from there
-DROP = .14                       # share of the tufts to leave out: the least visible, with under 1% of the pixels
+DROP = .0                        # share of the visible tufts to leave out, the least visible ones first
 CLOSE_UP = 8.0                   # how much more a pixel of that fur counts when the 7 triangles are given out
 BEHIND = 3.0                     # the player looks at his back all match
 
