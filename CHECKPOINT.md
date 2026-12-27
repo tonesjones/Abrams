@@ -1,9 +1,9 @@
 # Checkpoint: Sully Abrams
 
-## Start here: `v1.0.4`, approved by the user on 2026-12-27, not published yet
+## Start here: `v1.0.4`, published on 2026-12-27
 
-`release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and a fix to the foot of the match summary card. `v1.0.3` is still the published version.
-**Next: publish `v1.0.4` from the user's computer**, with `release/v1.0.4-notes.md` as the notes.
+`release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and a fix to the foot of the match summary card. It is the
+published file, and the user approved both changes in game. Nothing is planned next; `PLAN.md` lists ideas for later.
 
 - VPK SHA256: `8354dc1c05690eb97a302d04e84569fa54199acd14287b74aefe8be70d05a2e3`
 - Zip SHA256: `a239c3df58f226e8332b6b76904d21a52f8ca80087e621e6536344d01430c839`
