@@ -22,7 +22,11 @@ strands there too.
 **Confirmed in game by the user, 2026-12-26 and 27**
 
 - The card shows the flat portrait, bright, with the stats readable below his chin. The frame cuts off a little of the
-  horn on the right, as placed. The "Key Player" and "MVP" labels have not been seen on his card.
+  horn on the right, as placed. The "MVP" label covers the left horn but not his
+  face, and five stats fit below. "Key Player" uses the same strip and has not been seen on his card.
+- The MVP screen looks right: his whole face and both horns show, and the hero name sits below his chin. The pistol is behind
+  the stats, which stay readable, and a warm light turns one shoulder yellow. Leave both: the loading screen very likely
+  shares this camera.
 - The game ran smoothly. Performance on slower computers is untested.
 - The dark slits are gone up close, and the cuff and back spikes look right from behind.
 - From the player's view the trigger does not show through his finger. That item is closed.
