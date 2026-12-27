@@ -9,7 +9,7 @@ This repo is public and holds meshes and textures converted from game art (see C
 
 **Download:** get the zip from the [latest release](https://github.com/tonesjones/Abrams/releases/latest).
 
-**Current version:** `v1.0.2`, on the releases page. `release/rich/Sully_Abrams_Rich.zip` is newer: it adds the flat portrait on the match summary card, was checked in a match, and will be `v1.0.3`. Read `CHECKPOINT.md` before changing
+**Current version:** `v1.0.3`, on the releases page. `release/rich/Sully_Abrams_Rich.zip` is the same file. Read `CHECKPOINT.md` before changing
 anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
 **Previous fur:** `release/fur/Sully_Abrams_Fur.zip`. The current version is built from its meshes and textures.
