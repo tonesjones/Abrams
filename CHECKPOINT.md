@@ -1,9 +1,9 @@
 # Checkpoint: Sully Abrams
 
-## Start here: `v1.0.4`, not published yet. The summary card needs a look in game
+## Start here: `v1.0.4`, approved by the user on 2026-12-27, not published yet
 
 `release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and a fix to the foot of the match summary card. `v1.0.3` is still the published version.
-**Next: the user tests the summary card. Once they approve it, publish `v1.0.4` from their computer**, with `release/v1.0.4-notes.md` as the notes.
+**Next: publish `v1.0.4` from the user's computer**, with `release/v1.0.4-notes.md` as the notes.
 
 - VPK SHA256: `8354dc1c05690eb97a302d04e84569fa54199acd14287b74aefe8be70d05a2e3`
 - Zip SHA256: `a239c3df58f226e8332b6b76904d21a52f8ca80087e621e6536344d01430c839`
@@ -12,7 +12,7 @@
 Against `v1.0.3`, the summary card's scene, the fur and skin meshes and three textures differ (fur, skin, and a trace in the mouth's shadows). Abilities, sounds, poses, pistol,
 glow and materials are the same files. Triangles: 242,057 up close (241,853 before), and the same as before at the other three levels.
 
-- **Foot of the summary card (2026-12-27, not tested in game).** The art's fade to black ended in a straight line above the stats, with the tile's dotted
+- **Foot of the summary card (2026-12-27, confirmed in game).** The art's fade to black ended in a straight line above the stats, with the tile's dotted
   backdrop below it. The material is either solid or see-through, so the art cannot fade into the backdrop. `corners()` in `scenes.py` now has a third row of
   points that carries the black past the tile's bottom edge. The portrait's place, size and texture did not change. Ending the black in strands of fur
   was tried in a mockup: it looked like gashes behind the stats.
