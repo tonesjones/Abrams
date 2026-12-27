@@ -1,8 +1,35 @@
 # Checkpoint: Sully Abrams
 
-## Flat portrait on the match summary card, third attempt (2026-12-26, not tested in game)
+## Start here (2026-12-27)
 
-`release/rich/Sully_Abrams_Rich.zip` is now this test build. The published `v1.0.2` did not change.
+`release/rich/Sully_Abrams_Rich.zip` on `main` is ready to release as `v1.0.3`. It is `v1.0.2` plus the flat portrait on
+the match summary card. The user has played a match with it and approved the card.
+
+**Next step 1: publish `v1.0.3`.** Nothing is published yet. Cloud sessions cannot create releases, so do it on the user's
+computer, once they say to publish. Zip SHA256: `c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`.
+
+    gh release create v1.0.3 release/rich/Sully_Abrams_Rich.zip --target main --title "Sully Abrams v1.0.3" --notes-file release/v1.0.3-notes.md
+
+Check the zip's hash first: a later build at the same path needs new notes. Afterwards, download the published zip, compare its
+hash, and update the "Current version" lines in `README.md`.
+
+**Next step 2: start `v1.0.4` with the back of his head.** The list is in `PLAN.md`. In the user's screenshot from behind, the
+fur between and just below the horns looks like small square tiles, and the player sees it all match. A lead, not
+proven: `region()` in `tools/fur/enrich.py` stops the new strands at a height of 110.5 inches and 4.2 inches from each horn, so
+the crown still has the old wide tufts. Raising that limit once made a hard shelf of fur between the horns, so shorten the
+strands there too.
+
+**Confirmed in game by the user, 2026-12-26 and 27**
+
+- The card shows the flat portrait, bright, with the stats readable below his chin. The frame cuts off a little of the
+  horn on the right, as placed. The "Key Player" and "MVP" labels have not been seen on his card.
+- Frame rate: about 144 to 300 fps on an RTX 4070 Super with a 144 Hz monitor, and it felt fine. Slower graphics cards are untested.
+- The dark slits are gone up close, and the cuff and back spikes look right from behind.
+- From the player's view the trigger does not show through his finger. That item is closed.
+
+## Flat portrait on the match summary card, third attempt (2026-12-26, approved in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is this build. The published `v1.0.2` did not change.
 
 - VPK SHA256: `baa1a7e027c497d691de2720d799c5f4d9d852ae8a177bfadd3a9ef6ee463e43`
 - Zip SHA256: `c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`
@@ -26,12 +53,11 @@ showed. This build leaves that entity alone.
 Against `v1.0.2`, the card's scene changed and four material files are new. `preview.py`'s check passes on this package,
 and `build_skin.py --game` builds on the installed game.
 
-To check in game: (1) the card shows the flat portrait and is not empty, (2) its size and brightness, (3) the "Key
-Player" label and the stats are readable over it. If it is empty, suspect the material or the bounds first.
+If a Deadlock update ever leaves the card empty, suspect the material or the bounds first.
 
 ## Rich fur, studio review fixes (2026-12-25, released as `v1.0.2`)
 
-`release/rich/Sully_Abrams_Rich.zip` is the current version. `release/fur/` did not change. `tools/fur/enrich.py`
+This is the published version. `release/fur/` did not change. `tools/fur/enrich.py`
 makes the meshes and textures, and calls the new `tools/fur/studio.py`.
 
 - VPK SHA256: `6a2c959c2fb2e5be4e478c598c05e593dac549873cb87642f13c7441bb4e9f59`

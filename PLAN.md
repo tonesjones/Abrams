@@ -12,7 +12,7 @@ Details and file hashes are in `CHECKPOINT.md`.
 | Firing effects on other Abrams | Effects show only with the skin | Closed: they always match the skin |
 | Match checks | The user has gone through the list in `CHECKPOINT.md` | Build approved; the user named no single checks |
 | Release `v1.0.1` | The zip is on the GitHub releases page | Done |
-| Match summary card | The card shows the flat portrait in game, and the user approves it | Not met in `v1.0.2`: the 3D model shows, and its face is too dark. A third attempt is built, not tested in game |
+| Match summary card | The card shows the flat portrait in game, and the user approves it | Done, approved in game on 2026-12-27. Not published yet: it goes out in `v1.0.3` |
 | Closer loading screen | The pistol clears the hero name in game | Done, seen in game on 2026-12-26 |
 
 ## Open decision
@@ -38,11 +38,15 @@ Budget: the close model gets no heavier than the 242,160 triangles it had. This 
 | Wrist cuff | The ring is visible over the fur | Done, seen in game |
 | Glow textures | 1024 or smaller | Done, seen in game |
 
-## Next, for v1.0.3
+## Next: publish v1.0.3
 
-1. Test the flat portrait card in a real match, and confirm frame rate. If the card fails, go back to the `v1.0.2`
-   scene and move or turn its Key light, because the face is too dark there.
-2. Fix the fur under the chin and under the tail, the sideways tufts on the lower back, the gaps behind the crown, and the toes.
-3. Cover the thin bare strip along the soles with short fur, or give it a clear pad colour.
-4. Check whether the trigger passes through his index finger. A reviewer reported it, and nobody has confirmed it. Fix it if so.
-5. Cut the close model from 241,853 triangles to about 160,000.
+The zip on `main` and `release/v1.0.3-notes.md` are ready. The steps are at the top of `CHECKPOINT.md`.
+
+## Then, for v1.0.4
+
+1. Fix the square gaps on the back of his head, between and just below the horns. The player sees them all match.
+2. Fix the fur under the chin and under the tail, and the sideways tufts on the lower back.
+3. Tidy the toes. Cover the thin bare strip along the soles with short fur, or give it a clear pad colour.
+4. Optional: cut the close model from 241,853 triangles to about 160,000. The user's computer does not need it, but slower ones may.
+
+Closed: the trigger does not show through his finger from the player's view (checked by the user on 2026-12-27).
