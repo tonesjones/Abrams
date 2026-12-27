@@ -48,7 +48,7 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 | Nothing else changes | Only fur and skin meshes, their textures and the summary card's scene differ from `v1.0.3` | Checked |
 | In game | The user has looked at it | Done, 2026-12-27 |
 | Foot of the summary card | No line shows between his portrait and the stats in game | Done, seen in game on 2026-12-27 |
-| Release `v1.0.4` | The zip is on the GitHub releases page | **Open**, needs the user's computer |
+| Release `v1.0.4` | The zip is on the GitHub releases page | Done, 2026-12-27 |
 
 Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
 on the hero screens.
