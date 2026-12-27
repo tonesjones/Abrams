@@ -1,8 +1,9 @@
 # Checkpoint: Sully Abrams
 
-## Start here: `v1.0.4`, built 2026-12-27, waiting for the user's check in game
+## Start here: `v1.0.4`, approved by the user on 2026-12-27, not published yet
 
 `release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and nothing else. `v1.0.3` is still the published version.
+**Next: publish `v1.0.4` from the user's computer**, with `release/v1.0.4-notes.md` as the notes.
 
 - VPK SHA256: `9f69053081f63377ec22012818c43691c109402e1f1eb623b7ba1f8ba78330c1`
 - Zip SHA256: `fa5d23f52f3453470ad39fdd73fe3a07b3a4732ac53228d03b621d503a60ecbe`
@@ -18,7 +19,8 @@ glow and materials are the same files. Triangles: 242,057 up close (241,853 befo
 In `review.py` less bare skin shows overall in all six poses (6.8 to 8.0%, before 7.1 to 8.2%). The neck shows a little more in the idle, run, leap and
 reload (at most 5.5%, before 4.7%), and the crown in the melee (2.1%, before none).
 
-To check in game: (1) the back of his head, (2) the neck in the run and the leap, for bare skin, (3) that it runs as smoothly as `v1.0.3`.
+**Seen in the user's recording of this build:** the back of his head is combed fur, standing and running. Siphon, charge and leap draw as in stock. No bare
+neck shows in the frames of the leap. The user then said to merge. They did not comment on smoothness or sound.
 
 Cloud sessions cannot create releases. Publish from the user's computer with `gh release create`, once they say to.
 

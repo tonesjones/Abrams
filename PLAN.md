@@ -44,10 +44,10 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 
 | Item | Done when | Status |
 |---|---|---|
-| Back of the head | The player sees combed fur, no square tiles | Built |
+| Back of the head | The player sees combed fur, no square tiles | Done, seen in game |
 | Nothing else changes | Only fur and skin meshes and their textures differ from `v1.0.3` | Checked |
-| In game | The user has looked at it | **Open** |
-| Release `v1.0.4` | The zip is on the GitHub releases page | Waits for the user |
+| In game | The user has looked at it | Done, 2026-12-27 |
+| Release `v1.0.4` | The zip is on the GitHub releases page | **Open**, needs the user's computer |
 
 Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
 on the hero screens.
