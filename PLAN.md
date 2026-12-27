@@ -47,6 +47,6 @@ The zip on `main` and `release/v1.0.3-notes.md` are ready. The steps are at the 
 1. Fix the square gaps on the back of his head, between and just below the horns. The player sees them all match.
 2. Fix the fur under the chin and under the tail, and the sideways tufts on the lower back.
 3. Tidy the toes. Cover the thin bare strip along the soles with short fur, or give it a clear pad colour.
-4. Optional: cut the close model from 241,853 triangles to about 160,000. The user's computer does not need it, but slower ones may.
+4. Optional: cut the close model from 241,853 triangles to about 160,000. It may help slower computers.
 
 Closed: the trigger does not show through his finger from the player's view (checked by the user on 2026-12-27).
