@@ -29,7 +29,7 @@ import numpy as np
 import repair_mesh as R
 from resource_io import kv3_read_block, read_resource
 
-VPK = ROOT / "release/fur/pak69_dir.vpk"
+VPK = ROOT / "release/v2/pak69_dir.vpk"
 CLIPS = {"idle": "primary_stand_idle", "run": "primary_run_n", "melee": "melee_quick_1",
          "slide": "slide_forward", "charge": "ability_charge", "leap": "ability_leap_smash"}
 VIEWS = {"front": (0, -9, .6), "quarter": (-6, -7, 1.5), "side": (-9, 0, .5), "back": (2.5, 8, 2)}

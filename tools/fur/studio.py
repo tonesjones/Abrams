@@ -26,6 +26,7 @@ FAR = ((.80, 1.45, 11_000, 4_500, .50, 3_154), (.36, 1.9, 6_500, 2_200, .25, 3_1
 KITE = np.array([0, 1, 2, 5, 7])                       # the corners of refine.CARD that a far tuft keeps: it ends in a point
 KITE_FACES = np.array([[0, 1, 3], [0, 3, 2], [2, 3, 4]])
 OLD_TUFTS = 24_865               # the coat that the shares in FAR were chosen for
+BLADE = 1.18                     # how much wider a tuft gets up close when it becomes a single blade, to cover the same skin
 WIDEST = 4.0                     # inches; the widest a far tuft gets
 VIEW_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 
@@ -164,7 +165,8 @@ def fill(coat, surface, names, moves, strands, rng, room, wrist):
     sole = foot & ((surface.n[:, 2] < -.45) | (surface.p[:, 2] < .35))
     face = head + group(w, names, "jaw", "lid", "brow", "eye") > .5
     throat = (head + w[:, names.index("neck_0")] > .3) & (surface.p[:, 0] > 2)              # strands stand on end in its folds
-    rest = body & ~digit & ~throat & ~(face & (surface.p[:, 0] > 1))
+    crown = face & (surface.p[:, 2] > 104) & (surface.p[:, 0] < 6.5)
+    rest = body & ~digit & ~throat & ~(face & (surface.p[:, 0] > 1) & ~crown)
     start = len(coat.p)
 
     def add(name, ok, density, spacing, most, colours=None, **shape):
@@ -193,6 +195,9 @@ def fill(coat, surface, names, moves, strands, rng, room, wrist):
             width=(.60, .95), lift=(.12, .30), back=.4, foot=.05)
         add("fingers", digit & ~foot, 14, (.46, .40)[turn], min(left(), (1300, 350)[turn]), length=(1.0, 1.6),
             width=(.50, .78), lift=(.08, .22), back=.45, foot=.05)
+    for turn in range(2):
+        add("crown", body & crown, 14, (.42, .36)[turn], min(left(), 500), length=(1.6, 2.6), width=(.45, .70),
+            lift=(.12, .30), back=.5, foot=.06)
     for turn in range(3):
         add("body", rest, 2.2, (.80, .65, .5)[turn], left(), length=(3.0, 4.6), width=(.50, .95), lift=(.5, 1.1),
             back=.5, foot=.12)
@@ -262,7 +267,7 @@ def models(guns, skin, detail, fur, horns, whole, seen):
            ("face0", ["abrams_face_model"], [("sully_fur_detail", detail)] + shells(horns, CLOSE_GLOW))]
     out.append(("body0", ["abrams_model"], [("sully_fur_skin", simplify(skin, CLOSE_SKIN, lids))]
                 + [("sully_fur_fur", m) for m in in_parts(pick(fur, whole), 9, 7)]
-                + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, np.flatnonzero(~whole), 1, 1), 5, 3)]))
+                + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, np.flatnonzero(~whole), 1, BLADE), 5, 3)]))
     order = budget.order(seen)
     for i, (share, wide, body, face, glow, pistol) in enumerate(FAR, 1):
         out.append((f"gun{i}", [f"gun_model_lod{i}"], [("sully_gun", simplify(far[0][1], pistol))] + shells(near[1:], glow)))
@@ -424,6 +429,14 @@ def textures(assets, skin, detail, openness, names):
 
     # The painted highlights in the eyes stay: in game the gloss alone left the pupils flat black.
     half, c = SIZE // 2, eyes(colour("sully_fur_detail"))
+    # a slit between lower lid and cheek shows the underside of the eyeball: paint that in the lid's colour
+    from finish import EYES
+    ball = (detail[4][:, 0] > .5) & (detail[4][:, 1] < .5)
+    rel = detail[0] - EYES[(detail[0][:, 1] < 0).astype(int)]
+    drop = np.degrees(np.arctan2(-rel[:, 2], np.hypot(rel[:, 0], rel[:, 1])))
+    under = np.clip((drop - 30.5) / 3, 0, 1) * ball
+    lid = raster([*detail[:5], detail[5][ball[detail[5]].all(1)]], under)[:half, half:]
+    c[:half, half:] = c[:half, half:] * (1 - lid) + np.array([.004, .105, .105]) * lid
     inside = (detail[4][:, 0] < .5) & (detail[4][:, 1] < .5)       # teeth, gums and tongue
     shade = np.ones(len(detail[0]))
     shade[inside] = .62 + .38 * np.clip(openness[inside] / max(np.percentile(openness[inside], 92), .02), 0, 1)
@@ -444,7 +457,7 @@ def eyes(c):
     keep = np.clip((iris.max(2) - .82) / .1, 0, 1)[..., None]            # the painted highlights stay as they are
     ring = np.exp(-((far - .95) / .10) ** 2)[..., None]
     inner = np.exp(-((far - .60) / .09) ** 2)[..., None]                  # just outside the pupil
-    new = iris * (1 - .75 * ring) * (1 + .15 * inner) + np.array([.02, .11, .10]) * inner * (iris.sum(2, keepdims=True) > .02)
+    new = iris * (1 - .75 * ring) * (1 + .15 * inner) + np.array([.02, .11, .10]) * inner * np.clip(gaussian_filter(iris.sum(2), 6)[..., None] / .30, 0, 1)
     c[half:, :half] = new * (1 - keep) + iris * keep
     c[:half, half:] *= (1 - .42 * np.clip((far - .45) / .55, 0, 1) ** 2)[..., None] * [1, .985, .97]
     return np.clip(c, 0, 1)

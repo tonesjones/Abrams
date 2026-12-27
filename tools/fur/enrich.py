@@ -37,8 +37,8 @@ LIFT = 1.0, 1.7                  # inches the middle of a strand stands off the 
 STEPS = 9
 OVERLAP = 3.0                    # inches the new strands reach over the old coat, to hide the square root ends there
 # the nape and the crown: short, narrow strands that end in a point. Wide ones look like tiles there
-NAPE = dict(spacing=.54, length=(6.6, 9.4), width=(.38, .62), lift=(.70, 1.15), tip=.16)
-CROWN = dict(spacing=.44, length=(4.6, 6.8), width=(.34, .54), lift=(.22, .48), tip=.14)
+NAPE = dict(spacing=.48, length=(6.6, 9.4), width=(.44, .70), lift=(.70, 1.15), tip=.16)
+CROWN = dict(spacing=.36, length=(4.6, 6.8), width=(.42, .66), lift=(.22, .48), tip=.14)
 HORNS, COLLAR = np.array([5.0, 7.0]), (2.7, 5.5)     # where they stand (x, y), and the reach over which fur shrinks towards them
 STRAY = .55                      # cosine: a tuft that points further from its neighbours than this is laid down again
 # a few longer strands break up the outline
@@ -503,9 +503,13 @@ def dress(draft=False):
     w, seen = z["w"], z["seen"]
     face_fur = (w[:, names.index("head")] + studio.group(w, names, "jaw", "lid", "aboveeye", "forehead", "brow") > .5) \
         & (z["p"][:, :2].mean(1)[:, 0] > 3)
+    root = z["p"][:, :2].mean(1)
+    # the forearm he raises beside his face on the hero screens; from behind, budget.py's views hardly see it
+    face_fur |= studio.group(w, names, "arm_lower_R", "elbow_helper_R") > .5
     glow = sum(len(m[5]) for _, m in horns + saved["gun"][1][1:]) * studio.CLOSE_GLOW
     others = len(detail[5]) + len(saved["gun"][1][0][1][5]) + 22_404 + int(glow) + studio.CLOSE_SKIN + 100   # 22,404: stock book
-    keep, whole = budget.share_out(seen, studio.BUDGET - others, face_fur)
+    keep, whole = budget.share_out(seen, studio.BUDGET - others, face_fur,
+                                    face_fur & (root[:, 0] > 6.5) & (root[:, 2] > 111) & (root[:, 2] < 119))
     print(f"  {len(seen)} tufts, {(seen == 0).sum()} never seen; kept {len(keep)}, {whole.sum()} of them with 7 triangles, "
           f"{(whole & face_fur[keep]).sum()} of those on the face")
     coat.p, coat.n, coat.f, coat.w, coat.uv = (z[k][keep] for k in ("p", "n", "f", "w", "uv"))

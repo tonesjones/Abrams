@@ -15,7 +15,7 @@ POSES = (("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7)
 WIDTH, PIXELS = 150.0, 900       # inches across a picture, and its size: 6 pixels to the inch
 TILTS = (-35, .3), (0, 1.0), (22, 1.5), (60, .5)      # camera height in degrees, and what a pixel counts from there
 DROP = .14                       # share of the tufts to leave out: the least visible, with under 1% of the pixels
-CLOSE_UP = 8.0                   # how much more a pixel of the face counts when the 7 triangles are given out
+CLOSE_UP = 8.0                   # how much more a pixel of that fur counts when the 7 triangles are given out
 BEHIND = 3.0                     # the player looks at his back all match
 
 
@@ -78,13 +78,14 @@ def visible(coat, solids, abrams):
         return sum(pool.map(one, POSES))
 
 
-def share_out(seen, triangles, face):
+def share_out(seen, triangles, face, brow):
     """Which tufts stay, and which of those keep all 7 triangles, for a total of `triangles`.
-    `face` marks fur that the menus show close up, where single blades look like scales. It gets its 7 first."""
-    keep = np.flatnonzero(seen > np.quantile(seen, DROP))
+    `face` marks fur that the menus show close up, where single blades look like scales. It comes first.
+    All of `brow` does: its fringe hangs over the eyes, where single blades look sparse."""
+    keep = np.flatnonzero((seen > np.quantile(seen, DROP)) | (face & (seen > 0)) | brow)
     if len(keep) * 3 > triangles:
         keep = np.sort(keep[np.argsort(-seen[keep], kind="stable")[:triangles // 3]])
-    full, rank = np.zeros(len(keep), bool), seen[keep] * np.where(face[keep], CLOSE_UP, 1)
+    full, rank = np.zeros(len(keep), bool), seen[keep] * np.where(brow[keep], 1e6, np.where(face[keep], CLOSE_UP, 1))
     full[np.argsort(-rank, kind="stable")[:max(0, (triangles - len(keep) * 3) // 4)]] = True
     return keep, full
 

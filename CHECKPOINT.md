@@ -1,18 +1,57 @@
 # Checkpoint: Sully Abrams
 
-## Start here (2026-12-27)
+## Start here: `v2.0`, built 2026-12-27, not yet seen in game
+
+Everything below was made in a cloud session with the user's computer off. **Nothing in `v2.0` has been loaded by Deadlock yet.**
+`v1.0.3` is still the published version. Next: the user goes through `release/v2/CHECKLIST.md`.
+
+| File in `release/v2/` | What it holds | Zip SHA256 | VPK SHA256 |
+|---|---|---|---|
+| `Sully_Abrams_v2.zip` | Everything | `6c66accb689347b674e1a8e2f0c78640e64d5e7819f24f199e9328d300f07cf8` | `b73ea51c410917c88d0fd06ab25effea90bacfd147e1d56943b5f17cfe6acaa1` |
+| `Sully_Abrams_v2_safe.zip` | Only the new fur and materials, which use methods already proven in game | `b354fe0c32d8733474711e6133908246cf128f8b29ef7ec0f6fc8a6189035692` | `96b4fe0b802e4828c8e88819400125cff2aa876b8d012c725d84a496f8ebefbe` |
+
+- To go back: install the zip from release `v1.0.3`. `build_skin.py --skin rich` still builds that VPK byte for byte.
+- To find a fault: `python tools/build_skin.py --skin v2 --without PART`, with `effects`, `sounds`, `poses` or `motion`.
+- Cloud sessions cannot publish releases or install into Mod Manager.
+
+**What is new, and what could go wrong**
+
+| Part | Change | Proven in game before? |
+|---|---|---|
+| Fur (`enrich.py`, `budget.py`) | 159,897 triangles up close instead of 241,853, and less bare skin overall in all six review poses. New nape and crown | Same method, new shape |
+| Materials (`studio.materials`) | Rim light .50 on fur and about .34 elsewhere. It was 1.0; Valve gives Abrams about .34. Light through the fur, horns, claws, soles, eyes | Same settings as Abrams' own materials |
+| Motion (`enrich.sway`) | 503 chest tufts follow the tie bones by 12% at most, 1,782 rump tufts the coat tail bones by 20% | The tail uses the same coat bones. The tie bones are new |
+| Effects (`effects.py`) | 70 charge, leap and siphon effects in blue and violet. Only colours differ from stock | The muzzle flash is a replaced effect too |
+| Sounds (`sounds.py`) | 53 new sounds: shots, reload, footsteps, charge steps and impacts | **No.** Never tried |
+| Poses (`animation.py`) | A hero-select pose, also on the loading and MVP screens, and the reload without the book in his mouth | **No.** Never tried |
+
+**Learned**
+
+- The game plays `models/heroes_wip/abrams/clips/*.vnmclip_c`. The 300 clips inside the model are an older copy. A still clip such as
+  `ui_hero_select` keeps every bone as plain numbers. `animation.py check` reads and writes all 274 stock clips.
+- `weaponPivot` hangs from `root_motion`, not from the hand. A pose that moves the hand must carry it along.
+- `pbr.slang` in the public dump holds setting names and defaults, but not the lighting itself. `preview.py game` is fitted to one
+  screenshot by eye. Do not judge brightness by it.
+- `F_SHEEN` was left out: if the game lacks that shader variant, the whole coat could fail to draw.
+- `meshoptimizer`'s Python wrapper passes sizes as 32 bits and can crash. `studio.simplify` passes exact types.
+- A slit between his lower lid and cheek showed the white of the eye. The eyeball's underside is now painted like the lid.
+- Deadlock uses `bull_muzzle_flash` for breaking cars as well, so those have flashed blue since `v1.0.0`.
+
+**Open:** in fast moves (melee, parry, the dive) a corner of the book still clips his cheek, by up to 5 inches for a few frames. His neck shows slightly
+more skin than `v1.0.3` in the run, leap and reload (up to 3.4%), and his crown in the melee (3%). On the
+hero screens the fur of his raised forearm points at the camera and looks a little scaly.
+
+**To repeat it:** `tools/export_stock.py` copies the stock files out of an installed game. Never commit what it writes. Then run
+`tools/fur/enrich.py`, `tools/effects.py`, `tools/sounds.py` and `tools/animation.py`, the last three with the unpacked export's folder, and
+`build_skin.py --skin v2`. `tools/fur/review.py` draws and scores the result; `release/v2/score.txt` has the figures.
+
+## `v1.0.3` (published 2026-12-27)
 
 `v1.0.3` is published. It is `v1.0.2` plus the flat portrait on the match summary card, which the user approved after playing
 matches with it. `release/rich/Sully_Abrams_Rich.zip` is the published file, SHA256
 `c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`.
 
 Cloud sessions cannot create releases. Publish from the user's computer with `gh release create`, once they say to.
-
-**Next: start `v1.0.4` with the back of his head.** The list is in `PLAN.md`. In the user's screenshot from behind, the
-fur between and just below the horns looks like small square tiles, and the player sees it all match. A lead, not
-proven: `region()` in `tools/fur/enrich.py` stops the new strands at a height of 110.5 inches and 4.2 inches from each horn, so
-the crown still has the old wide tufts. Raising that limit once made a hard shelf of fur between the horns, so shorten the
-strands there too.
 
 **Confirmed in game by the user, 2026-12-26 and 27**
 
