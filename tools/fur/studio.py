@@ -5,7 +5,9 @@ wrist cuff, and the textures. Units are inches in Abrams' own space: x forward, 
 """
 import ctypes
 import struct
+import sys
 
+import budget
 import build_skin as B
 import numpy as np
 import preview
@@ -14,14 +16,16 @@ from refine import Skin, body_part, carry, unit
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
-BUDGET = 242_160                 # triangles of the close model before these fixes; it may not get heavier
+BUDGET = 160_000                 # triangles of the close model, with pistol and book. Stock Abrams has 120,628
+TUFTS = 30_000                   # tufts to grow before budget.py picks the ones worth keeping
 SINK = .6                        # inches the back spikes move into the fur
-CLOSE_SKIN = 13_000              # triangles of the skin up close, nearly all of it hidden by fur
+CLOSE_SKIN = 11_000              # triangles of the skin up close, nearly all of it hidden by fur
 CLOSE_GLOW = .6                  # share of the smooth glow layers' triangles kept up close
 # distance models: share of the tufts, how much wider they are, then triangles of skin, face, each glow layer, pistol
 FAR = ((.80, 1.45, 11_000, 4_500, .50, 3_154), (.36, 1.9, 6_500, 2_200, .25, 3_154), (.19, 2.3, 3_300, 900, .10, 1_900))
 KITE = np.array([0, 1, 2, 5, 7])                       # the corners of refine.CARD that a far tuft keeps: it ends in a point
 KITE_FACES = np.array([[0, 1, 3], [0, 3, 2], [2, 3, 4]])
+OLD_TUFTS = 24_865               # the coat that the shares in FAR were chosen for
 WIDEST = 4.0                     # inches; the widest a far tuft gets
 VIEW_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 
@@ -98,31 +102,37 @@ def make_room_for_cuff(skin, coat, surface, names):
 # ---- fur where skin shows ----
 
 def seen(at, up, w, coat, surface, moves):
-    """Which skin points can be seen from outside in any pose. The game does not draw the backs of tufts."""
+    """Which skin points can be seen from outside in any pose, one process per pose."""
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    faces = np.r_[surface.faces, (coat.f + np.arange(len(coat.p))[:, None, None] * 9).reshape(-1, 3) + len(surface.p)]
+    jobs = [(np.r_[carry(surface.p, surface.w, m), carry(coat.p.reshape(-1, 3), np.repeat(coat.w, 9, 0), m)], faces,
+             carry(at, w, m), unit(carry(up, w, m * [1, 1, 1, 0])), 8 + k) for k, m in enumerate(moves)]
+    with ProcessPoolExecutor(min(4, len(jobs)), get_context("spawn")) as pool:
+        return np.any(list(pool.map(seen_posed, jobs)), 0)
+
+
+def seen_posed(job):
+    """seen() for one pose. The game does not draw the backs of tufts."""
+    sys.path[:] = [x for x in sys.path if "bpy" not in x]   # paths Blender added in the parent hide the real module
+    import bpy                                             # mathutils comes with it
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    faces = np.r_[surface.faces, (coat.f + np.arange(len(coat.p))[:, None, None] * 9).reshape(-1, 3) + len(surface.p)]
-    rng, out = np.random.default_rng(8), np.zeros(len(at), bool)
-    for move in moves:
-        p = np.r_[carry(surface.p, surface.w, move), carry(coat.p.reshape(-1, 3), np.repeat(coat.w, 9, 0), move)]
-        tree = BVHTree.FromPolygons(p.tolist(), faces.tolist(), all_triangles=True)
-        left = np.flatnonzero(~out)
-        q, n = carry(at[left], w[left], move), unit(carry(up[left], w[left], move * [1, 1, 1, 0]))
-        for tilt in 0, .8, .8, 1.2:
-            side = unit(np.cross(n, rng.normal(size=n.shape)))
-            way = unit(n + tilt * side)
-            for k, i in enumerate(left):
-                if out[i]:
-                    continue
-                d, start = Vector(way[k]), Vector(q[k] + n[k] * .06)
-                for _ in range(6):
-                    hit, normal, _, _ = tree.ray_cast(start, d, 70)
-                    if hit is None:
-                        out[i] = True
-                        break
-                    if normal.dot(d) > 0:                  # its front faces the viewer, so it hides the skin
-                        break
-                    start = hit + d * .01
+    p, faces, q, n, seed = job
+    rng, out = np.random.default_rng(seed), np.zeros(len(q), bool)
+    tree = BVHTree.FromPolygons(p.tolist(), faces.tolist(), all_triangles=True)
+    for tilt in 0, .8, .8, 1.2:
+        way = unit(n + tilt * unit(np.cross(n, rng.normal(size=n.shape))))
+        for i in np.flatnonzero(~out):
+            d, start = Vector(way[i]), Vector(q[i] + n[i] * .06)
+            for _ in range(6):
+                hit, normal, _, _ = tree.ray_cast(start, d, 70)
+                if hit is None:
+                    out[i] = True
+                    break
+                if normal.dot(d) > 0:                      # its front faces the viewer, so it hides the skin
+                    break
+                start = hit + d * .01
     return out
 
 
@@ -200,11 +210,21 @@ def simplify(m, target, lock=None):
         return m
     attributes = np.ascontiguousarray(np.c_[m[1], m[4] * 4].astype("f4"))
     out = np.zeros(len(f), "u4")
+    # its wrapper passes plain numbers as 32 bits where the library reads 64, which can crash: give exact types
+    size = ctypes.c_size_t
     n = M.simplify_with_attributes(out, f, np.ascontiguousarray(p), attributes, np.full(5, .4, "f4"),
+                                   index_count=size(len(f)), vertex_count=size(len(p)), vertex_positions_stride=size(12),
+                                   vertex_attributes_stride=size(20), attribute_count=size(5),
                                    vertex_lock=np.zeros(len(p), "u1") if lock is None else lock.astype("u1"),
-                                   target_index_count=int(target) * 3, target_error=ctypes.c_float(.2))   # its wrapper takes no plain float
+                                   target_index_count=size(int(target) * 3), target_error=ctypes.c_float(.2))
     used, f = np.unique(out[:n], return_inverse=True)
     return [a[used] for a in m[:5]] + [f.reshape(-1, 3).astype(np.int64)]
+
+
+def pick(fur, on):
+    p, n, b, w, uv = (a.reshape(-1, 9, a.shape[-1])[on].reshape(-1, a.shape[-1]) for a in fur[:5])
+    f = fur[5].reshape(-1, 7, 3) - np.arange(len(on))[:, None, None] * 9
+    return [p, n, b, w, uv, (f[on] + np.arange(on.sum())[:, None, None] * 9).reshape(-1, 3)]
 
 
 def far_fur(fur, order, share, wide):
@@ -230,8 +250,9 @@ def in_parts(m, corners, triangles, most=7000):
         yield [x[a * corners:z * corners] for x in m[:5]] + [m[5][a * triangles:z * triangles] - a * corners]
 
 
-def models(guns, skin, detail, fur, horns):
-    """Every mesh of the donor as (name, stock meshes it replaces, parts), with real distance models."""
+def models(guns, skin, detail, fur, horns, whole, seen):
+    """Every mesh of the donor as (name, stock meshes it replaces, parts), with real distance models.
+    `whole` marks the tufts that keep all their triangles up close, `seen` says how visible each one is."""
     shells = lambda parts, keep: [(n, simplify(m, len(m[5]) * keep)) for n, m in parts]
     near = next(p for n, _, p in guns if n == "gun")
     from finish import EYES
@@ -240,14 +261,97 @@ def models(guns, skin, detail, fur, horns):
     out = [("gun0", ["gun_model"], near[:1] + shells(near[1:], CLOSE_GLOW)),
            ("face0", ["abrams_face_model"], [("sully_fur_detail", detail)] + shells(horns, CLOSE_GLOW))]
     out.append(("body0", ["abrams_model"], [("sully_fur_skin", simplify(skin, CLOSE_SKIN, lids))]
-                + [("sully_fur_fur", m) for m in in_parts(fur, 9, 7)]))
-    order = np.random.default_rng(5).permutation(len(fur[0]) // 9)
+                + [("sully_fur_fur", m) for m in in_parts(pick(fur, whole), 9, 7)]
+                + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, np.flatnonzero(~whole), 1, 1), 5, 3)]))
+    order = budget.order(seen)
     for i, (share, wide, body, face, glow, pistol) in enumerate(FAR, 1):
         out.append((f"gun{i}", [f"gun_model_lod{i}"], [("sully_gun", simplify(far[0][1], pistol))] + shells(near[1:], glow)))
         out.append((f"face{i}", [f"abrams_face_model_lod{i}"], [("sully_fur_detail", simplify(detail, face))] + shells(horns, glow)))
         out.append((f"body{i}", [f"abrams_model_lod{i}"], [("sully_fur_skin", simplify(skin, body, lids))]
-                    + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, order, share, wide), 5, 3)]))
+                    + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, order, min(1, share * OLD_TUFTS / len(order)), wide), 5, 3)]))
     return out
+
+
+# ---- materials ----
+
+# How much of the game's rim light each part takes. Until v2 it was all of it, which drew a pale line round
+# every tuft; Valve gives Abrams' coat .345 and his head .327. The fur gets more, because its edge is what looks soft.
+RIM = {"sully_fur_fur": .50, "sully_fur_skin": .35, "sully_fur_detail": .33}
+# Light that comes through the tips when the sun is behind him, in sRGB. As strong as on Valve's coat, but teal
+THROUGH = {"sully_fur_fur": (.14, .40, .42)}
+PAD = np.array([.52, .30, .36])  # the soles against the teal skin: slate, like the claws
+
+
+def flat_texture(raw, colour):
+    """One of Valve's 4x4 textures with another colour: two channels (BC5) or red, green, blue (BC7)."""
+    import etcpak
+    size, value = struct.unpack_from("<I", raw)[0], np.array(colour)
+    if len(value) == 2:
+        block = b"".join(bytes([int(round(v * 255))] * 2) + bytes(6) for v in value)
+    else:
+        block = etcpak.compress_bc7(np.tile(np.r_[(value * 255).round(), 255].astype("u1"), (4, 4, 1)).tobytes(), 4, 4)
+        value = to_linear(value)
+    if len(raw) - size != 16:
+        raise SystemExit("this is not a 4x4 texture")
+    data = next(b.data for b in preview.resource(raw[:size]) if b.typ == b"DATA")
+    head, at = bytearray(raw[:size]), raw[:size].index(data)
+    struct.pack_into(f"<{len(value)}f", head, at + 4, *value)
+    return bytes(head) + block
+
+
+def materials(assets):
+    """Rim light, light through the fur, and no gloss where a surface is fully rough, as Valve sets it for Abrams."""
+    import compile as C
+    from resource_io import Block, kv3_read_block, kv3_write_block
+    flat = {name: load() for name, load in B.read_vpk(B.ROOT / "model_work/v2/flat.vpk").items()}
+    for name, rim in RIM.items():
+        new = {"g_tTintMaskRimLightMask": (f"{name}_rim", flat[DIR + "sully_rim.vtex_c"], (1.0, rim))}
+        if name in THROUGH:
+            new["g_tNprTransmissiveColor"] = (f"{name}_through", flat[DIR + "sully_through.vtex_c"], THROUGH[name])
+        version, blocks = C.res(assets[f"{DIR}{name}.vmat_c"])[1:]
+        data = kv3_read_block(next(b.data for b in blocks if b.typ == b"DATA")).value
+        data["m_intParams"] = sorted(data["m_intParams"] + [{"m_name": "F_NO_SPECULAR_AT_FULL_ROUGHNESS", "m_nValue": 1}],
+                                     key=lambda q: q["m_name"].lower())
+        for param in data["m_textureParams"]:
+            if param["m_name"] in new:
+                file, raw, colour = new[param["m_name"]]
+                param["m_pValue"].value = f"{DIR}{file}.vtex"
+                C.assets[f"{DIR}{file}.vtex_c"] = flat_texture(raw, colour)
+        names = dict.fromkeys(str(t["m_pValue"].value) for t in data["m_textureParams"])
+        made = {b"DATA": kv3_write_block(data), b"RERL": B.pack_references([(B.resource_id(n), n) for n in names])}
+        C.assets[f"{DIR}{name}.vmat_c"] = C.raw_of(version, [Block(b.typ, made.get(b.typ, b.data)) for b in blocks])
+
+
+def soles(skin, names):
+    """1 on the bare undersides of his feet."""
+    full = Skin(*skin[:4], skin[5], len(names))
+    under = np.clip((-skin[1][:, 2] - .25) / .35, 0, 1) * np.clip((1.6 - skin[0][:, 2]) / .8, 0, 1)
+    return body_part(full) * (group(full.w, names, "ankle", "ball") > .5) * under
+
+
+def horns_and_claws(skin):
+    """Which skin points are horn, and which are claw or back spike: loose pieces, told apart by height and place."""
+    label = pieces(skin)
+    body = np.bincount(label).argmax()
+    horn, claw = np.zeros(len(label), bool), np.zeros(len(label), bool)
+    for k in np.unique(label[label != body]):
+        m = label == k
+        (horn if skin[0][m, 2].mean() > 108 and abs(skin[0][m, 1].mean()) > 3 else claw)[m] = True
+    return horn, claw
+
+
+def keratin(colour, skin):
+    """Horns with deeper ridges, dark roots and pale worn tips; claws and spikes with less of the blotchy shine."""
+    horn, claw = horns_and_claws(skin)
+    masks = raster(skin, np.c_[horn, claw].astype(float))
+    grey = colour @ [.2126, .7152, .0722]
+    fine, broad = gaussian_filter(grey, 2), gaussian_filter(grey, 26)
+    ridge = np.clip(fine / np.maximum(broad, .02), .5, 1.6)[..., None]
+    tone = np.clip(broad / np.quantile(broad[masks[..., 0] > .9], .9), 0, 1.2)[..., None]     # pale at the tip
+    better = colour * ridge ** .9 * (.62 + .48 * tone)
+    out = colour + (better - colour) * masks[..., :1]
+    calm = gaussian_filter(colour, (5, 5, 0)) * ridge ** .45 * .82
+    return np.clip(out + (calm - out) * masks[..., 1:], 0, 1), masks
 
 
 # ---- textures ----
@@ -319,7 +423,7 @@ def textures(assets, skin, detail, openness, names):
     normal("sully_gun_n", a, 0, .025 * line, a[..., 3] + .035 * grain(8, 26, 26) + .015 * line)
 
     # The painted highlights in the eyes stay: in game the gloss alone left the pupils flat black.
-    half, c = SIZE // 2, colour("sully_fur_detail")
+    half, c = SIZE // 2, eyes(colour("sully_fur_detail"))
     inside = (detail[4][:, 0] < .5) & (detail[4][:, 1] < .5)       # teeth, gums and tongue
     shade = np.ones(len(detail[0]))
     shade[inside] = .62 + .38 * np.clip(openness[inside] / max(np.percentile(openness[inside], 92), .02), 0, 1)
@@ -329,6 +433,21 @@ def textures(assets, skin, detail, openness, names):
            C.pyramid(c, lambda q: np.dstack([(to_srgb(q) * 255).round(), np.zeros(q.shape[:2])]).astype("u1")))
     for name, levels in ("rim", 2), ("smoke", 2), ("arcs", 1):
         C.assets[f"{DIR}sully_glow_{name}.vtex_c"] = smaller(assets[f"{DIR}sully_glow_{name}.vtex_c"], levels)
+
+
+def eyes(c):
+    """A dark ring round the iris, a second colour inside it, and eyeballs that darken towards their edge."""
+    c, half = c.copy(), SIZE // 2
+    y, x = (np.mgrid[:half, :half] + .5) / half * 2 - 1
+    iris = c[half:, :half]
+    far = np.hypot(x, y)
+    keep = np.clip((iris.max(2) - .82) / .1, 0, 1)[..., None]            # the painted highlights stay as they are
+    ring = np.exp(-((far - .95) / .10) ** 2)[..., None]
+    inner = np.exp(-((far - .60) / .09) ** 2)[..., None]                  # just outside the pupil
+    new = iris * (1 - .75 * ring) * (1 + .15 * inner) + np.array([.02, .11, .10]) * inner * (iris.sum(2, keepdims=True) > .02)
+    c[half:, :half] = new * (1 - keep) + iris * keep
+    c[:half, half:] *= (1 - .42 * np.clip((far - .45) / .55, 0, 1) ** 2)[..., None] * [1, .985, .97]
+    return np.clip(c, 0, 1)
 
 
 def smaller(raw, levels):
