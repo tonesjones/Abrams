@@ -9,8 +9,8 @@ This repo is public and holds meshes and textures converted from game art (see C
 
 **Download:** get the zip from the [latest release](https://github.com/tonesjones/Abrams/releases/latest).
 
-**Current version:** `v1.0.3`, on the releases page. `release/rich/Sully_Abrams_Rich.zip` is the same file. Read `CHECKPOINT.md` before changing
-anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
+**Current version:** `v1.0.3`, on the releases page. `release/rich/Sully_Abrams_Rich.zip` is the next one, `v1.0.4`, which is
+approved but not published yet. Read `CHECKPOINT.md` before changing anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
 **Previous fur:** `release/fur/Sully_Abrams_Fur.zip`. The current version is built from its meshes and textures.
 
@@ -47,6 +47,8 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/polish.py` | Adds strand detail, gloss and catchlights to the textures |
 | `tools/fur/enrich.py` | Makes the current fur: combs the back and shoulders with Blender's hair nodes, bakes shadows, varies the colour. Needs `bpy`, which has no build for Python 3.14 |
 | `tools/fur/studio.py` | Used by `enrich.py`: fills bare skin, makes the distance models, stiffens the back spikes, fits the wrist cuff |
+| `tools/fur/budget.py` | Used by `enrich.py`: finds which fur is ever seen, and spends the triangles there |
+| `tools/fur/review.py` | Draws every pose and angle on one sheet, and scores bare skin, stretching, clipping and triangles |
 | `tools/scenes.py` | Moves the camera of the loading and MVP screens, and shows the flat hero portrait on the match summary tile |
 | `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |

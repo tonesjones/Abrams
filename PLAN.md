@@ -38,11 +38,18 @@ Budget: the close model gets no heavier than the 242,160 triangles it had. This 
 | Wrist cuff | The ring is visible over the fur | Done, seen in game |
 | Glow textures | 1024 or smaller | Done, seen in game |
 
-## Next, for v1.0.4
+# Plan: v1.0.4
 
-1. Fix the square gaps on the back of his head, between and just below the horns. The player sees them all match.
-2. Fix the fur under the chin and under the tail, and the sideways tufts on the lower back.
-3. Tidy the toes. Cover the thin bare strip along the soles with short fur, or give it a clear pad colour.
-4. Optional: cut the close model from 241,853 triangles to about 160,000. It may help slower computers.
+The user wants `v1.0.3`'s abilities and sounds, with only better fur.
+
+| Item | Done when | Status |
+|---|---|---|
+| Back of the head | The player sees combed fur, no square tiles | Done, seen in game |
+| Nothing else changes | Only fur and skin meshes and their textures differ from `v1.0.3` | Checked |
+| In game | The user has looked at it | Done, 2026-12-27 |
+| Release `v1.0.4` | The zip is on the GitHub releases page | **Open**, needs the user's computer |
+
+Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
+on the hero screens.
 
 Closed: the trigger does not show through his finger from the player's view (checked by the user on 2026-12-27).

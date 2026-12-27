@@ -1,18 +1,43 @@
 # Checkpoint: Sully Abrams
 
-## Start here (2026-12-27)
+## Start here: `v1.0.4`, approved by the user on 2026-12-27, not published yet
 
-`v1.0.3` is published. It is `v1.0.2` plus the flat portrait on the match summary card, which the user approved after playing
-matches with it. `release/rich/Sully_Abrams_Rich.zip` is the published file, SHA256
-`c4f12d0684ccf724fd16b76a63f02eff8d9946ead47bdffc145a4ee15827fa37`.
+`release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and nothing else. `v1.0.3` is still the published version.
+**Next: publish `v1.0.4` from the user's computer**, with `release/v1.0.4-notes.md` as the notes.
+
+- VPK SHA256: `9f69053081f63377ec22012818c43691c109402e1f1eb623b7ba1f8ba78330c1`
+- Zip SHA256: `fa5d23f52f3453470ad39fdd73fe3a07b3a4732ac53228d03b621d503a60ecbe`
+- To undo it: `git checkout 3874619 -- release/rich model_work/rich tools`, or install the zip from release `v1.0.3`
+
+Against `v1.0.3`, the fur and skin meshes and three textures differ (fur, skin, and a trace in the mouth's shadows). Abilities, sounds, poses, pistol,
+glow and materials are the same files. Triangles: 242,057 up close (241,853 before), and the same as before at the other three levels.
+
+- **Back of the head.** Its fur was wide tufts with square ends. `NAPE` and `CROWN` in `enrich.py` lay down narrow strands that end in a point, and
+  they get short and flat towards the horns.
+- **The rest of the coat** is grown again the same way as before. Fur that is never seen is left out (`budget.py`).
+
+In `review.py` less bare skin shows overall in all six poses (6.8 to 8.0%, before 7.1 to 8.2%). The neck shows a little more in the idle, run, leap and
+reload (at most 5.5%, before 4.7%), and the crown in the melee (2.1%, before none).
+
+**Seen in the user's recording of this build:** the back of his head is combed fur, standing and running. Siphon, charge and leap draw as in stock. No bare
+neck shows in the frames of the leap. The user then said to merge. They did not comment on smoothness or sound.
 
 Cloud sessions cannot create releases. Publish from the user's computer with `gh release create`, once they say to.
 
-**Next: start `v1.0.4` with the back of his head.** The list is in `PLAN.md`. In the user's screenshot from behind, the
-fur between and just below the horns looks like small square tiles, and the player sees it all match. A lead, not
-proven: `region()` in `tools/fur/enrich.py` stops the new strands at a height of 110.5 inches and 4.2 inches from each horn, so
-the crown still has the old wide tufts. Raising that limit once made a hard shelf of fur between the horns, so shorten the
-strands there too.
+**`v2.0` was tried and dropped (2026-12-27).** The user played it and saw no improvement. It is in commit `9748ec0`. What it taught:
+
+- **Recoloured ability effects failed.** With the 70 files of `effects.py` installed, siphon drew nothing at all, though it did its damage. The files matched
+  stock field by field, so the likely cause is the rewritten encoding, but that is not proven. The two pistol effects from `gun.py` are written the same way and do
+  work. Do not ship rewritten stock effects without a test in game.
+- **Replaced sounds load.** The game plays files made by that commit's `sounds.py`. The user called the gun sounds a downgrade and wants stock sounds.
+- **A lighter coat looks worse.** At 160,000 triangles most tufts are single blades, which look like leaves on his lower back in game. A blind review scored it
+  5.5 against 6.1 for `v1.0.3`. Keep `BUDGET` at 242,160.
+- The game plays `models/heroes_wip/abrams/clips/*.vnmclip_c`, not the clips inside the model. `animation.py` in that commit reads and writes them. Its hero pose
+  and reload were never confirmed in game.
+- `F_SHEEN`, or any shader switch that `v1.0.3` lacks, could stop him being drawn. Leave them alone.
+
+**Seen in the user's recording, not fixed:** below his waist, wide flat tufts look like plates from behind. `v1.0.3` has them too: `region()` in `enrich.py` stops the
+new strands at a height of 63 inches.
 
 **Confirmed in game by the user, 2026-12-26 and 27**
 

@@ -1,6 +1,8 @@
 """Step 7: natural clumps on the back and shoulders, soft shadows and colour variation. Needs `pip install bpy`.
 
     python tools/fur/enrich.py            # model_work/fur -> model_work/rich
+    python tools/fur/enrich.py --draft    # the same without baked shadows, to judge the shape sooner
+    python tools/fur/enrich.py --dress    # only the shadows, colours and textures, on the last coat it grew
     python tools/build_skin.py --skin rich
 
 Reads the finished fur skin and never changes it, so it can be run again after changing a setting.
@@ -25,6 +27,7 @@ from refine import (CARD, CARD_FACES, POSES, Skin, bare_spots, body_part, carry,
 from scipy.spatial import cKDTree
 
 SOURCE, OUT = ROOT / "model_work/fur", ROOT / "model_work/rich"
+WORK = ROOT / "model_work/fur/work/coat.npz"
 # clumps
 SPACING = .76                    # inches between strand roots; sets the triangle count
 ARM_SPACING = 1.18               # the same for the second layer on the upper arms, which fills the gaps between clumps
@@ -33,6 +36,13 @@ CLUMP, CLUMP_SIZE = .50, 3.0     # how far tips pull together, and how wide a cl
 LIFT = 1.0, 1.7                  # inches the middle of a strand stands off the skin
 STEPS = 9
 OVERLAP = 3.0                    # inches the new strands reach over the old coat, to hide the square root ends there
+# the nape and the crown: short, narrow strands that end in a point. Wide ones look like tiles there
+NAPE = dict(spacing=.48, length=(6.6, 9.4), width=(.54, .86), lift=(.70, 1.15), tip=.16)
+CROWN = dict(spacing=.36, length=(4.6, 6.8), width=(.52, .80), lift=(.22, .48), tip=.14)
+HORNS, COLLAR = np.array([5.0, 7.0]), (2.7, 5.5)     # where they stand (x, y), and the reach over which fur shrinks towards them
+STRAY = .55                      # cosine: a tuft that points further from its neighbours than this is laid down again
+# a few longer strands break up the outline
+FLYAWAY = dict(spacing=3.2, length=(6.5, 9.0), width=(.35, .60), lift=(1.5, 2.3), tip=.10)
 # shadows
 SHADE_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 REACH, SAMPLES = 16.0, 48        # inches a surface can cast its shadow
@@ -52,8 +62,9 @@ def region(root, weight, names, over=0):
     on = [i for i, x in enumerate(names) if x.startswith(("spine", "clavicle", "scapula", "neck", "arm_upper"))]
     w = weight[:, on].sum(1)
     x, y, z = root.T
-    nape = (x < 2.5) & (z < 110.5) & (np.hypot(x - 5, np.abs(y) - 7) > 4.2)        # behind the horns and their collar
-    w = w + weight[:, names.index("head")] * nape
+    near = np.hypot(x - HORNS[0], np.abs(y) - HORNS[1])
+    behind = ((x < 2.5) & (z < 110.5) & (near > 4.2)) | ((z > 104) & (x < 6.5) & (near > COLLAR[0]))   # up to the brow
+    w = w + weight[:, names.index("head")] * behind
     front = (x > 3.5 + over) & (z < 90) & (np.abs(y) < 17 - over)             # the long belly fur is good as it is
     return (w > .55) & (z > 63 - over) & ~front
 
@@ -153,16 +164,27 @@ def restyle(coat, surface, names, rng, moves):
     """Replace the wide, flat tufts on the back and shoulders with narrower strands in clumps."""
     old = region(coat.root, coat.w, names)
     ok = body_part(surface) & region(surface.p, surface.w, names, OVERLAP)
-    q, n, w = scatter(surface, ok, SPACING, rng)
-    folds = surface.w[:, [names.index("neck_0"), names.index("head")]].sum(1) > .5
-    q, n, w = (np.r_[a, b] for a, b in zip((q, n, w), scatter(surface, ok & folds, .85, rng)))   # the nape is short, so thicker
-    main = strands(coat, surface, names, rng, moves, q, n, w)
-    # combed on their own, so their clumps fall across the gaps of the first layer and leave that layer as it was
-    arm = surface.w[:, [i for i, x in enumerate(names) if x.startswith("arm_upper")]].sum(1) > .5
-    extra = np.random.default_rng(47)
-    more = strands(coat, surface, names, extra, moves, *scatter(surface, ok & arm, ARM_SPACING, extra))
-    print(f"  {len(more[0])} of the strands are the second layer on the upper arms")
-    p, n, w, faces = (np.r_[a, b] for a, b in zip(main, more))
+    head = surface.w[:, names.index("head")]
+    folds = surface.w[:, names.index("neck_0")] + head > .5
+    crown = folds & (head > .5) & (surface.p[:, 2] > 106)
+    main = strands(coat, surface, names, rng, moves, *scatter(surface, ok & ~folds, SPACING, rng))
+    layers = [main]
+
+    def layer(name, where, seed, shrink=None, **look):
+        """One more set of strands, combed on its own, so that its clumps fall across the gaps of the others."""
+        extra = np.random.default_rng(seed)
+        q, n, w = scatter(surface, where, look.pop("spacing"), extra)
+        layers.append(strands(coat, surface, names, extra, moves, q, n, w, scale=shrink(q) if shrink else 1, **look))
+        print(f"  {name}: {len(q)} strands")
+    arms = surface.w[:, [i for i, x in enumerate(names) if x.startswith("arm_upper")]].sum(1) > .5
+    layer("upper arms", ok & arms, 47, spacing=ARM_SPACING)
+    layer("nape", ok & folds & ~crown, 61, **NAPE)
+    # towards the horns the strands get short and flat, or they pile up into a shelf
+    layer("crown", ok & crown, 67, lambda q: np.interp(np.hypot(q[:, 0] - HORNS[0], np.abs(q[:, 1]) - HORNS[1]), COLLAR,
+                                                       (.45, 1)), **CROWN)
+    edge = arms | (surface.w[:, [i for i, x in enumerate(names) if x.startswith(("clavicle", "scapula", "elbow"))]].sum(1) > .5)
+    layer("flyaways", ok & edge, 71, **FLYAWAY)
+    p, n, w, faces = (np.concatenate(a) for a in zip(*layers))
     keep = np.flatnonzero(~old)
     source = cKDTree(coat.root[old]).query(p[:, :6].mean(1), k=1)[1]
     print(f"  replaced {old.sum()} tufts with {len(p)} combed strands; the coat goes from {len(old)} to "
@@ -172,9 +194,10 @@ def restyle(coat, surface, names, rng, moves):
     coat.w, coat.uv = np.r_[coat.w[keep], w], coat.uv[parent]
 
 
-def strands(coat, surface, names, rng, moves, q, n, w, length=LENGTH, width=WIDTH, lift=LIFT, combed=True, back=0, foot=.15):
+def strands(coat, surface, names, rng, moves, q, n, w, length=LENGTH, width=WIDTH, lift=LIFT, combed=True, back=0, foot=.15, tip=.45, scale=1):
     """Strands rooted at `q`: position, normal, weights, faces. `coat` gives the direction to comb in.
-    `back` moves the roots against the fur by that share of their length, so that the strands cover `q`."""
+    `back` moves the roots against the fur by that share of their length, so that the strands cover `q`.
+    `tip` is the width of the end against the middle, `scale` a factor on each strand's length and height."""
     ground = Ground(surface)
     root, along = coat.root, unit(coat.tip - coat.root)
     # combing direction: the old fur's, averaged over enough neighbours to lose the stray boards
@@ -193,7 +216,7 @@ def strands(coat, surface, names, rng, moves, q, n, w, length=LENGTH, width=WIDT
     flow = unit(flow - n * (flow * n).sum(1, keepdims=True))
     flow = unit(flow + np.cross(flow, n) * (rng.normal(0, .16, len(q)) * (1 - .6 * neck))[:, None])
     # the nape is short, the shoulder blades long
-    size = rng.uniform(*length, len(q)) * (1 - .48 * neck * combed)
+    size = rng.uniform(*length, len(q)) * (1 - .48 * neck * combed) * scale
     if back:
         q, n, w = ground(q - flow * (back * size)[:, None], w)
         flow = unit(flow - n * (flow * n).sum(1, keepdims=True))
@@ -218,8 +241,8 @@ def strands(coat, surface, names, rng, moves, q, n, w, length=LENGTH, width=WIDT
     up = unit(normals[:, lo] * (1 - mix) + normals[:, lo + 1] * mix)
     ahead = unit(spine[:, lo + 1] - spine[:, lo])
     across = unit(np.cross(ahead, up))
-    wide = rng.uniform(*width, len(q))[:, None] * np.interp(v, [0, .42, 1], [.55, 1, .45])
-    high = foot + (rng.uniform(*lift, len(q)) * (1 - .4 * neck * combed))[:, None] * np.sin(np.pi * .62 * v)
+    wide = rng.uniform(*width, len(q))[:, None] * np.interp(v, [0, .42, 1], [.55, 1, tip])
+    high = foot + (rng.uniform(*lift, len(q)) * (1 - .4 * neck * combed))[:, None] * np.sin(np.pi * .62 * v) * np.broadcast_to(scale, len(q))[:, None]
     p = centre + across * ((CARD[:, 0] - .5) * wide)[..., None] + up * high[..., None]
     n = unit(up + .15 * ahead)
     # one set of weights per strand, so it cannot fold: its root's, or on the folding nape its average
@@ -228,6 +251,29 @@ def strands(coat, surface, names, rng, moves, q, n, w, length=LENGTH, width=WIDT
     p, held = keep_out(p, up, w, surface, moves, .12 + .65 * bend if combed else .08 + .3 * bend)
     print(f"  raised {held} strands that sank into the skin when a joint bends")
     return p, n, w, orient(p, np.tile(CARD_FACES, (len(p), 1, 1)), n)
+
+
+def lay_down_strays(coat, surface, names, moves):
+    """Turn tufts that lie across their neighbours back into the coat, about the skin they stand on."""
+    root, along = coat.root, unit(coat.tip - coat.root)
+    d, i = cKDTree(root).query(root, k=36, workers=-1)
+    near = np.exp(-d / 3) * (apart(coat.w, i) < 1.0)
+    near[:, 0] = 0
+    flow = (along[i] * near[..., None]).sum(1)
+    agree = np.linalg.norm(flow, axis=1) / (near.sum(1) + 1e-9)                # low where the fur parts, as on a joint
+    up = surface.n[surface.tree.query(root)[1]]
+    flat = lambda a: unit(a - up * (a * up).sum(1, keepdims=True))
+    a, b = flat(along), flat(flow)
+    turn = np.flatnonzero(((a * b).sum(1) < STRAY) & (agree > .55) & (coat.w[:, names.index("head")] < .5))
+    c, s = (a * b).sum(1)[turn, None, None], (np.cross(a, b) * up).sum(1)[turn, None, None]
+    axis = up[turn, None]
+
+    def spin(q):
+        return q * c + np.cross(np.broadcast_to(axis, q.shape), q) * s + axis * (q * axis).sum(2, keepdims=True) * (1 - c)
+    p = spin(coat.p[turn] - root[turn, None]) + root[turn, None]
+    coat.p[turn] = keep_out(p, np.broadcast_to(axis, p.shape), coat.w[turn], surface, moves, 1.0)[0]
+    coat.n[turn] = unit(spin(coat.n[turn]))
+    print(f"  laid down {len(turn)} tufts that crossed their neighbours")
 
 
 def keep_out(p, up, w, surface, moves, most):
@@ -378,11 +424,17 @@ def shade_skin(assets, skin, factor):
     return colour * raster(skin, factor)
 
 
-def main():
-    import compile as C
-    import studio
+def load():
+    """The saved fur skin: its meshes and its textures."""
     saved = {name: (hosts, parts) for name, hosts, parts in saved_meshes(SOURCE / "donor.vmdl_c", True)}
-    assets = {name: load() for name, load in B.read_vpk(SOURCE / "assets.vpk").items()}
+    return saved, {name: load() for name, load in B.read_vpk(SOURCE / "assets.vpk").items()}
+
+
+def grow(draft=False):
+    """Everything about the shape. Keeps the result in WORK, so that the textures can be redone on their own."""
+    import budget
+    import studio
+    saved, _ = load()
     body, face = saved["body0"][1], saved["face"][1]
     skin, detail, horns = body[0][1], face[0][1], face[1:]
     abrams, rng = Abrams(), np.random.default_rng(31)
@@ -400,21 +452,52 @@ def main():
                         move(POSES))
         return at, region(at[0], at[2], names).sum()
 
-    before = bare()[1]
-    tiles = old_colours(assets)
+    before = 0 if draft else bare()[1]
     restyle(coat, surface, names, rng, move(POSES))
-    for _ in range(2):
+    for _ in range(1 if draft else 2):
         coat.p, coat.n, coat.uv, coat.f, coat.w = cover_raised_arms(coat.p, coat.n, coat.uv, coat.f, coat.w, surface,
                                                                     names, rng, move(POSES + RAISED))
-    glow = sum(len(m[5]) for _, m in horns + saved["gun"][1][1:]) * studio.CLOSE_GLOW
-    others = len(detail[5]) + len(saved["gun"][1][0][1][5]) + 22_404 + int(glow) + studio.CLOSE_SKIN + 300   # 22,404: stock book
+    lay_down_strays(coat, surface, names, move(POSES))
     studio.fill(coat, surface, names, move(studio.VIEW_POSES), strands, np.random.default_rng(53),
-                (studio.BUDGET - others) // 7 - len(coat.p), wrist)
-    print(f"  bare spots on the restyled area, in five poses: {before} before, {bare()[1]} after")
+                studio.TUFTS - len(coat.p), wrist)
+    if not draft:
+        print(f"  bare spots on the restyled area, in five poses: {before} before, {bare()[1]} after")
 
     full = lambda m: Skin(*m[:4], m[5], count).w
-    a_skin, a_detail, a_fur = openness([(skin, surface.w), (detail, full(detail)), (coat.mesh(), np.repeat(coat.w, 9, 0))],
-                                move(SHADE_POSES))
+    seen = budget.visible(coat, [(m[0], full(m), m[5]) for m in (skin, detail, saved["gun"][1][0][1])], abrams)
+    WORK.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(WORK, p=coat.p, n=coat.n, f=coat.f, w=coat.w, uv=coat.uv, seen=seen,
+             **{f"skin{i}": a for i, a in enumerate(skin)})
+
+
+def dress(draft=False):
+    """Shadows, colours and textures for the coat that grow() saved, and the finished files."""
+    import budget
+    import compile as C
+    import studio
+    saved, assets = load()
+    face, z = saved["face"][1], np.load(WORK)
+    detail, horns, skin = face[0][1], face[1:], [z[f"skin{i}"] for i in range(6)]
+    abrams, rng = Abrams(), np.random.default_rng(31)
+    names, count = abrams.names, len(abrams.names)
+    coat = Coat.__new__(Coat)
+    w, seen = z["w"], z["seen"]
+    face_fur = (w[:, names.index("head")] + studio.group(w, names, "jaw", "lid", "aboveeye", "forehead", "brow") > .5) \
+        & (z["p"][:, :2].mean(1)[:, 0] > 3)
+    root = z["p"][:, :2].mean(1)
+    glow = sum(len(m[5]) for _, m in horns + saved["gun"][1][1:]) * studio.CLOSE_GLOW
+    others = len(detail[5]) + len(saved["gun"][1][0][1][5]) + 22_404 + int(glow) + studio.CLOSE_SKIN + 100   # 22,404: stock book
+    keep, whole = budget.share_out(seen, studio.BUDGET - others, face_fur,
+                                    face_fur & (root[:, 0] > 6.5) & (root[:, 2] > 111) & (root[:, 2] < 119))
+    print(f"  {len(seen)} tufts, {(seen == 0).sum()} never seen; kept {len(keep)}, {whole.sum()} of them with 7 triangles, "
+          f"{(whole & face_fur[keep]).sum()} of those on the face")
+    coat.p, coat.n, coat.f, coat.w, coat.uv = (z[k][keep] for k in ("p", "n", "f", "w", "uv"))
+    surface, tiles = Skin(*skin[:4], skin[5], count), old_colours(assets)
+    move = lambda poses: [abrams.pose(*q) @ np.linalg.inv(abrams.bind) for q in poses]
+    full = lambda m: Skin(*m[:4], m[5], count).w
+    a_skin, a_detail, a_fur = [np.full(len(m), .5) for m in (skin[0], detail[0], coat.p.reshape(-1, 3))] if draft else \
+        openness([(skin, surface.w), (detail, full(detail)), (coat.mesh(), np.repeat(coat.w, 9, 0))],
+                 move(SHADE_POSES))
     a = a_fur.reshape(-1, 9)
     ends = np.stack([a[:, :2].mean(1), a[:, 6:].mean(1)], 1)
     # the shadow of whole limbs: what the tips around a tuft have in common
@@ -443,10 +526,12 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     C.OUT = OUT
     guns = [(name, hosts, parts) for name, (hosts, parts) in saved.items() if name.startswith("gun")]
-    C.write_donor(guns, skin, detail, coat.mesh(), horns, studio.models(guns, skin, detail, coat.mesh(), horns))
+    C.write_donor(guns, skin, detail, coat.mesh(), horns, studio.models(guns, skin, detail, coat.mesh(), horns, whole, seen[keep]))
     # only what differs; build_skin.py takes the rest from the fur skin
     B.write_vpk(OUT / "assets.vpk", {k: v for k, v in C.assets.items() if assets.get(k) != v})
 
 
 if __name__ == "__main__":
-    main()
+    if "--dress" not in sys.argv:
+        grow("--draft" in sys.argv)
+    dress("--draft" in sys.argv)

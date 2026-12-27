@@ -5,7 +5,9 @@ wrist cuff, and the textures. Units are inches in Abrams' own space: x forward, 
 """
 import ctypes
 import struct
+import sys
 
+import budget
 import build_skin as B
 import numpy as np
 import preview
@@ -14,7 +16,8 @@ from refine import Skin, body_part, carry, unit
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
-BUDGET = 242_160                 # triangles of the close model before these fixes; it may not get heavier
+BUDGET = 242_160                 # triangles of the close model, with pistol and book. At 160,000 the fur looked like leaves in game
+TUFTS = 30_000                   # tufts to grow before budget.py picks the ones worth keeping
 SINK = .6                        # inches the back spikes move into the fur
 CLOSE_SKIN = 13_000              # triangles of the skin up close, nearly all of it hidden by fur
 CLOSE_GLOW = .6                  # share of the smooth glow layers' triangles kept up close
@@ -22,6 +25,8 @@ CLOSE_GLOW = .6                  # share of the smooth glow layers' triangles ke
 FAR = ((.80, 1.45, 11_000, 4_500, .50, 3_154), (.36, 1.9, 6_500, 2_200, .25, 3_154), (.19, 2.3, 3_300, 900, .10, 1_900))
 KITE = np.array([0, 1, 2, 5, 7])                       # the corners of refine.CARD that a far tuft keeps: it ends in a point
 KITE_FACES = np.array([[0, 1, 3], [0, 3, 2], [2, 3, 4]])
+OLD_TUFTS = 24_865               # the coat that the shares in FAR were chosen for
+BLADE = 1.18                     # how much wider a tuft gets up close when it becomes a single blade, to cover the same skin
 WIDEST = 4.0                     # inches; the widest a far tuft gets
 VIEW_POSES = ("primary_stand_idle", 0), ("primary_run_n", .3), ("primary_run_n", .7), ("ui_pose", 0)
 
@@ -98,31 +103,37 @@ def make_room_for_cuff(skin, coat, surface, names):
 # ---- fur where skin shows ----
 
 def seen(at, up, w, coat, surface, moves):
-    """Which skin points can be seen from outside in any pose. The game does not draw the backs of tufts."""
+    """Which skin points can be seen from outside in any pose, one process per pose."""
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    faces = np.r_[surface.faces, (coat.f + np.arange(len(coat.p))[:, None, None] * 9).reshape(-1, 3) + len(surface.p)]
+    jobs = [(np.r_[carry(surface.p, surface.w, m), carry(coat.p.reshape(-1, 3), np.repeat(coat.w, 9, 0), m)], faces,
+             carry(at, w, m), unit(carry(up, w, m * [1, 1, 1, 0])), 8 + k) for k, m in enumerate(moves)]
+    with ProcessPoolExecutor(min(4, len(jobs)), get_context("spawn")) as pool:
+        return np.any(list(pool.map(seen_posed, jobs)), 0)
+
+
+def seen_posed(job):
+    """seen() for one pose. The game does not draw the backs of tufts."""
+    sys.path[:] = [x for x in sys.path if "bpy" not in x]   # paths Blender added in the parent hide the real module
+    import bpy                                             # mathutils comes with it
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    faces = np.r_[surface.faces, (coat.f + np.arange(len(coat.p))[:, None, None] * 9).reshape(-1, 3) + len(surface.p)]
-    rng, out = np.random.default_rng(8), np.zeros(len(at), bool)
-    for move in moves:
-        p = np.r_[carry(surface.p, surface.w, move), carry(coat.p.reshape(-1, 3), np.repeat(coat.w, 9, 0), move)]
-        tree = BVHTree.FromPolygons(p.tolist(), faces.tolist(), all_triangles=True)
-        left = np.flatnonzero(~out)
-        q, n = carry(at[left], w[left], move), unit(carry(up[left], w[left], move * [1, 1, 1, 0]))
-        for tilt in 0, .8, .8, 1.2:
-            side = unit(np.cross(n, rng.normal(size=n.shape)))
-            way = unit(n + tilt * side)
-            for k, i in enumerate(left):
-                if out[i]:
-                    continue
-                d, start = Vector(way[k]), Vector(q[k] + n[k] * .06)
-                for _ in range(6):
-                    hit, normal, _, _ = tree.ray_cast(start, d, 70)
-                    if hit is None:
-                        out[i] = True
-                        break
-                    if normal.dot(d) > 0:                  # its front faces the viewer, so it hides the skin
-                        break
-                    start = hit + d * .01
+    p, faces, q, n, seed = job
+    rng, out = np.random.default_rng(seed), np.zeros(len(q), bool)
+    tree = BVHTree.FromPolygons(p.tolist(), faces.tolist(), all_triangles=True)
+    for tilt in 0, .8, .8, 1.2:
+        way = unit(n + tilt * unit(np.cross(n, rng.normal(size=n.shape))))
+        for i in np.flatnonzero(~out):
+            d, start = Vector(way[i]), Vector(q[i] + n[i] * .06)
+            for _ in range(6):
+                hit, normal, _, _ = tree.ray_cast(start, d, 70)
+                if hit is None:
+                    out[i] = True
+                    break
+                if normal.dot(d) > 0:                      # its front faces the viewer, so it hides the skin
+                    break
+                start = hit + d * .01
     return out
 
 
@@ -154,7 +165,8 @@ def fill(coat, surface, names, moves, strands, rng, room, wrist):
     sole = foot & ((surface.n[:, 2] < -.45) | (surface.p[:, 2] < .35))
     face = head + group(w, names, "jaw", "lid", "brow", "eye") > .5
     throat = (head + w[:, names.index("neck_0")] > .3) & (surface.p[:, 0] > 2)              # strands stand on end in its folds
-    rest = body & ~digit & ~throat & ~(face & (surface.p[:, 0] > 1))
+    crown = face & (surface.p[:, 2] > 104) & (surface.p[:, 0] < 6.5)
+    rest = body & ~digit & ~throat & ~(face & (surface.p[:, 0] > 1) & ~crown)
     start = len(coat.p)
 
     def add(name, ok, density, spacing, most, colours=None, **shape):
@@ -183,6 +195,9 @@ def fill(coat, surface, names, moves, strands, rng, room, wrist):
             width=(.60, .95), lift=(.12, .30), back=.4, foot=.05)
         add("fingers", digit & ~foot, 14, (.46, .40)[turn], min(left(), (1300, 350)[turn]), length=(1.0, 1.6),
             width=(.50, .78), lift=(.08, .22), back=.45, foot=.05)
+    for turn in range(2):
+        add("crown", body & crown, 14, (.42, .36)[turn], min(left(), 500), length=(1.6, 2.6), width=(.45, .70),
+            lift=(.12, .30), back=.5, foot=.06)
     for turn in range(3):
         add("body", rest, 2.2, (.80, .65, .5)[turn], left(), length=(3.0, 4.6), width=(.50, .95), lift=(.5, 1.1),
             back=.5, foot=.12)
@@ -200,11 +215,21 @@ def simplify(m, target, lock=None):
         return m
     attributes = np.ascontiguousarray(np.c_[m[1], m[4] * 4].astype("f4"))
     out = np.zeros(len(f), "u4")
+    # its wrapper passes plain numbers as 32 bits where the library reads 64, which can crash: give exact types
+    size = ctypes.c_size_t
     n = M.simplify_with_attributes(out, f, np.ascontiguousarray(p), attributes, np.full(5, .4, "f4"),
+                                   index_count=size(len(f)), vertex_count=size(len(p)), vertex_positions_stride=size(12),
+                                   vertex_attributes_stride=size(20), attribute_count=size(5),
                                    vertex_lock=np.zeros(len(p), "u1") if lock is None else lock.astype("u1"),
-                                   target_index_count=int(target) * 3, target_error=ctypes.c_float(.2))   # its wrapper takes no plain float
+                                   target_index_count=size(int(target) * 3), target_error=ctypes.c_float(.2))
     used, f = np.unique(out[:n], return_inverse=True)
     return [a[used] for a in m[:5]] + [f.reshape(-1, 3).astype(np.int64)]
+
+
+def pick(fur, on):
+    p, n, b, w, uv = (a.reshape(-1, 9, a.shape[-1])[on].reshape(-1, a.shape[-1]) for a in fur[:5])
+    f = fur[5].reshape(-1, 7, 3) - np.arange(len(on))[:, None, None] * 9
+    return [p, n, b, w, uv, (f[on] + np.arange(on.sum())[:, None, None] * 9).reshape(-1, 3)]
 
 
 def far_fur(fur, order, share, wide):
@@ -230,8 +255,9 @@ def in_parts(m, corners, triangles, most=7000):
         yield [x[a * corners:z * corners] for x in m[:5]] + [m[5][a * triangles:z * triangles] - a * corners]
 
 
-def models(guns, skin, detail, fur, horns):
-    """Every mesh of the donor as (name, stock meshes it replaces, parts), with real distance models."""
+def models(guns, skin, detail, fur, horns, whole, seen):
+    """Every mesh of the donor as (name, stock meshes it replaces, parts), with real distance models.
+    `whole` marks the tufts that keep all their triangles up close, `seen` says how visible each one is."""
     shells = lambda parts, keep: [(n, simplify(m, len(m[5]) * keep)) for n, m in parts]
     near = next(p for n, _, p in guns if n == "gun")
     from finish import EYES
@@ -240,13 +266,14 @@ def models(guns, skin, detail, fur, horns):
     out = [("gun0", ["gun_model"], near[:1] + shells(near[1:], CLOSE_GLOW)),
            ("face0", ["abrams_face_model"], [("sully_fur_detail", detail)] + shells(horns, CLOSE_GLOW))]
     out.append(("body0", ["abrams_model"], [("sully_fur_skin", simplify(skin, CLOSE_SKIN, lids))]
-                + [("sully_fur_fur", m) for m in in_parts(fur, 9, 7)]))
-    order = np.random.default_rng(5).permutation(len(fur[0]) // 9)
+                + [("sully_fur_fur", m) for m in in_parts(pick(fur, whole), 9, 7)]
+                + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, np.flatnonzero(~whole), 1, BLADE), 5, 3)]))
+    order = budget.order(seen)
     for i, (share, wide, body, face, glow, pistol) in enumerate(FAR, 1):
         out.append((f"gun{i}", [f"gun_model_lod{i}"], [("sully_gun", simplify(far[0][1], pistol))] + shells(near[1:], glow)))
         out.append((f"face{i}", [f"abrams_face_model_lod{i}"], [("sully_fur_detail", simplify(detail, face))] + shells(horns, glow)))
         out.append((f"body{i}", [f"abrams_model_lod{i}"], [("sully_fur_skin", simplify(skin, body, lids))]
-                    + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, order, share, wide), 5, 3)]))
+                    + [("sully_fur_fur", m) for m in in_parts(far_fur(fur, order, min(1, share * OLD_TUFTS / len(order)), wide), 5, 3)]))
     return out
 
 
