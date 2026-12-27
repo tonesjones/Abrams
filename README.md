@@ -13,7 +13,7 @@ This repo is public and holds meshes and textures converted from game art (see C
 anything. It records how to get the previous version back, what is confirmed in game, what is open, and what has already failed.
 
 **Being tested:** `release/v2/` holds `v2.0`, which nobody has tried in game yet. `Sully_Abrams_v2.zip` has everything;
-`Sully_Abrams_v2_safe.zip` leaves out the new effects, sounds, poses and moving fur.
+`Sully_Abrams_v2_safe.zip` leaves out the new effects, sounds, poses and moving fur. If both fail, go back to `v1.0.3`.
 
 **Previous fur:** `release/fur/Sully_Abrams_Fur.zip`. The current version is built from its meshes and textures.
 
