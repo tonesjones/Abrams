@@ -1,9 +1,33 @@
 # Checkpoint: Sully Abrams
 
-## Start here: `v1.0.4`, published on 2026-12-27
+## Start here: Duchenne smile (2026-12-27, built, not yet seen in game)
 
-`release/rich/Sully_Abrams_Rich.zip` is `v1.0.3` with a new coat of fur, and a fix to the foot of the match summary card. It is the
-published file, and the user approved both changes in game. Nothing is planned next; `PLAN.md` lists ideas for later.
+`release/rich/Sully_Abrams_Rich.zip` is `v1.0.4` with a fuller smile: the cheeks rise until the lower lids push up over the bottom of
+the irises, and the mouth corners sit further out and higher, about 20% past the reference, because the grin reads smaller at game
+distance. `release/rich/smile_before_after.png` shows `v1.0.4` (left) and this build (right), close up and from 300 inches.
+
+- VPK SHA256: `044ae90fb49928ceacbd3a013a8ccea14badd4ec2544899d4edec30cf8ab58f6`
+- Zip SHA256: `e02a2e4135cfb89343788e90cac1832df6e41711725717f5f13fcba2cc7e6a47`
+- To undo it: `git checkout 4fca099 -- release/rich model_work/rich`, or install the zip from release `v1.0.4`
+
+`tools/fur/smile.py` moves the finished rich donor's vertices through one smooth field, so the coat is not grown again and fur goes
+where the skin under it goes. Only the skin, fur and mouth (detail) meshes of the four levels change. The eyeballs, horns, glow, pistol,
+weights, textures, abilities and sounds are the same as `v1.0.4`. It runs once; restore `model_work/rich/donor.vmdl_c` from git to retune.
+
+- **Lower lids** slide up over the eye by one arc (`LID_TURN`), not a rigid turn: turning skin 4 inches out by the same angle tore the
+  bridge of the nose. They fade out towards the nose (`LID_INNER`), and stand `LID_LIFT` further off the eye so the rim clears the
+  iris. Pushing every point out to one radius instead folded the rim tucked under the iris over the outside (76 flipped triangles).
+- **Cheeks** (`CHEEK_MOVE`) and **mouth corners** (`CORNER_MOVE`) are Gaussian moves around fixed points.
+- `preview.py check` passes. Faces against their normals: close skin 3.36% (was 3.29%), close fur 0.29% (was 0.17%).
+- The mesh bounds and bone boxes were not recomputed. Nothing moves more than 1.8 inches, all of it on the face, well inside the head's box.
+- The portraits (hero select, top bar, summary card) are still pictures of the old smile.
+
+To check in game: the face up close and at normal distance, blinking (the lid bones still move the turned lids), and the summary card.
+
+## `v1.0.4`, published on 2026-12-27
+
+`release/rich/Sully_Abrams_Rich.zip` was `v1.0.3` with a new coat of fur, and a fix to the foot of the match summary card. It is the
+published file, and the user approved both changes in game.
 
 - VPK SHA256: `8354dc1c05690eb97a302d04e84569fa54199acd14287b74aefe8be70d05a2e3`
 - Zip SHA256: `a239c3df58f226e8332b6b76904d21a52f8ca80087e621e6536344d01430c839`
