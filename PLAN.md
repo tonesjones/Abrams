@@ -50,6 +50,16 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 | Foot of the summary card | No line shows between his portrait and the stats in game | Done, seen in game on 2026-12-27 |
 | Release `v1.0.4` | The zip is on the GitHub releases page | Done, 2026-12-27 |
 
+# Plan: Duchenne smile
+
+| Item | Done when | Status |
+|---|---|---|
+| Cheeks push the lower lids up | The lids cover the bottom of the irises with no tears or folds in previews | Built |
+| Grin about 20% past the reference | Corners wider and higher, and it still reads from 300 inches | Built |
+| Nothing else changes | Only the skin, fur and mouth meshes differ from `v1.0.4` | Built |
+| In game | The user has looked at it, blinking included | Not started |
+| Portraits | Hero select, top bar and summary card show the new smile | Open: the user has not asked |
+
 Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
 on the hero screens.
 
