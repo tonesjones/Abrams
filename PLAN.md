@@ -70,7 +70,16 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 | Polish | Lid band narrower with no new bare patches | Built. Mouth-line fur not changed: it needs more strands |
 | In game | The user has looked at it, blinking included | Not started |
 
-Not done from the original brief: smile lines, lip contrast, and exaggerating the muzzle, underbite and brow shelf.
+# Plan: the portrait's head
+
+| Item | Done when | Status |
+|---|---|---|
+| Head outline | One slope from the temples to a wide jaw and big chin, as in the portrait | Built |
+| Grin | Deep curve, both rows of teeth and the fangs show, no tongue | Built |
+| In game | The user has looked at it | Not started |
+| Arm through the mouth | No arm fur in his mouth in the charge and melee | Open, older than this build |
+
+Not done from the original brief: smile lines.
 
 Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
 on the hero screens.
