@@ -65,10 +65,11 @@ def field(p, lids=True, keep_eyes=False):
     return q
 
 
-def moved(p, n, t, **kw):
-    """Positions, and normals and tangents carried through the field's local stretch."""
-    q, e = field(p, **kw), 1e-3
-    J = np.stack([(field(p + np.eye(3)[k] * e, **kw) - q) / e for k in range(3)], 2)
+def moved(p, n, t, f=None, **kw):
+    """Positions, and normals and tangents carried through the local stretch of `f` (this file's field by default)."""
+    f = f or field
+    q, e = f(p, **kw), 1e-3
+    J = np.stack([(f(p + np.eye(3)[k] * e, **kw) - q) / e for k in range(3)], 2)
     n = np.einsum("vij,vj->vi", np.linalg.inv(J).transpose(0, 2, 1), n)
     t = np.einsum("vij,vj->vi", J, t)
     n /= np.linalg.norm(n, axis=1, keepdims=True)

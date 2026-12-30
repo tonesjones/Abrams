@@ -1,6 +1,33 @@
 # Checkpoint: Sully Abrams
 
-## Start here: Duchenne smile (2026-12-27, built, not yet seen in game)
+## Start here: his own smile (2026-12-29, built, not yet seen in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is the Duchenne smile build below, made more like him. `release/rich/expression_stages.png`
+shows the four stages side by side, up close and from 300 inches: the smile build, brows lowered, then the asymmetry, then the lid polish.
+
+- VPK SHA256: `53bca5ac31a6fcfb561a27ff6c05d3b0e0e0596d0d980340b0d88ffbe04b393d`
+- Zip SHA256: `44d95e4b90475808071b0f6bfb96027225925ab4f7f4729c0f4d4a9d97f5bf44`
+- To undo it: `git checkout 5cab72d -- release/rich model_work/rich`
+
+`tools/fur/expression.py` runs after `smile.py` on the same donor, the same way: one smooth field moves skin, fur and mouth, and it runs once.
+`python tools/fur/expression.py brows asymmetry` applies only some parts.
+
+- **Brows.** The inner ends come down 1.1 inches and in a little, and the outer ends lift 0.3, so the brows tilt down to the middle
+  and agree with the smile. Before, the raised inner brows made the grin read as worried.
+- **Asymmetry, his left side only.** The left mouth corner rises 0.85 inches further, a small dimple dents the cheek just outside it,
+  and the left cheek and lower lid push up further (10 degrees more lid turn), so that eye squints more.
+- **Lid polish.** The fur below each lower lid slides up 0.4 inches over the bare lid's edge, so the lid band reads narrower. It moves
+  only across the face. Sliding towards the eye's centre sank the fur into the cheek and opened bare patches.
+- **Mouth-line fur: not changed.** The gaps above the upper lip come from too few strands, not misplaced ones. Moving that fur only sank it
+  into the muzzle. Fixing it means growing more strands in `enrich.py`.
+- `preview.py check`: close skin 3.34% faces against their normals (was 3.36%), close fur 0.38% (was 0.29%).
+- The flat-looking patches on the cheeks below the eyes were there before this build. The lid polish does not remove them.
+- The portraits in hero select, the top bar and the summary card are painted art, not renders of the model, so they do not show this
+  smile. Replacing them with renders would change their style.
+
+To check in game: the face up close and at normal distance, blinking with the squinted left lid, and the brows in the face animations.
+
+## Duchenne smile (2026-12-27, built, replaced by the build above)
 
 `release/rich/Sully_Abrams_Rich.zip` is `v1.0.4` with a fuller smile: the cheeks rise until the lower lids push up over the bottom of
 the irises, and the mouth corners sit further out and higher, about 20% past the reference, because the grin reads smaller at game
