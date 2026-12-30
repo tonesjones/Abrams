@@ -1,6 +1,6 @@
 # Checkpoint: Sully Abrams
 
-## Start here: the portrait's head and grin (2026-12-29, built, not yet seen in game)
+## Start here: the portrait's head and grin (2026-12-29, installed in Mod Manager, not yet seen in game)
 
 The user asked for the face of the hero select portrait: a long head that widens down to a big chin, with its smile and teeth.
 `release/rich/head_shape_before_after.png` shows the portrait, then the last build and this one, close and from 300 inches.
@@ -30,7 +30,7 @@ To check in game: the face up close, talking and blinking, the chin when he look
 
 ## His own smile (2026-12-29, replaced by the build above)
 
-`release/rich/Sully_Abrams_Rich.zip` is the Duchenne smile build below, made more like him. `release/rich/expression_stages.png`
+`release/rich/Sully_Abrams_Rich.zip` is the Duchenne smile build below, made more like him. `expression_stages.png` (in commit `45117ae`)
 shows the four stages side by side, up close and from 300 inches: the smile build, brows lowered, then the asymmetry, then the lid polish.
 
 - VPK SHA256: `53bca5ac31a6fcfb561a27ff6c05d3b0e0e0596d0d980340b0d88ffbe04b393d`
@@ -59,7 +59,7 @@ To check in game: the face up close and at normal distance, blinking with the sq
 
 `release/rich/Sully_Abrams_Rich.zip` is `v1.0.4` with a fuller smile: the cheeks rise until the lower lids push up over the bottom of
 the irises, and the mouth corners sit further out and higher, about 20% past the reference, because the grin reads smaller at game
-distance. `release/rich/smile_before_after.png` shows `v1.0.4` (left) and this build (right), close up and from 300 inches.
+distance. `smile_before_after.png` (in commit `5cab72d`) shows `v1.0.4` (left) and this build (right), close up and from 300 inches.
 
 - VPK SHA256: `044ae90fb49928ceacbd3a013a8ccea14badd4ec2544899d4edec30cf8ab58f6`
 - Zip SHA256: `e02a2e4135cfb89343788e90cac1832df6e41711725717f5f13fcba2cc7e6a47`

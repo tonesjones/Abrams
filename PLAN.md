@@ -64,7 +64,7 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 
 | Item | Done when | Status |
 |---|---|---|
-| Expression sheet | The stages render side by side, close and from 300 inches | Done: `release/rich/expression_stages.png` |
+| Expression sheet | The stages render side by side, close and from 300 inches | Done, in commit `45117ae` |
 | Brows agree with the smile | Inner brows lower than outer, no worried peak | Built |
 | Asymmetry | Left corner higher, dimple, tighter left squint | Built |
 | Polish | Lid band narrower with no new bare patches | Built. Mouth-line fur not changed: it needs more strands |
