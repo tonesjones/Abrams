@@ -1,6 +1,6 @@
 # Checkpoint: Sully Abrams
 
-## Start here: the portrait's head and grin (2026-12-29, installed in Mod Manager, not yet seen in game)
+## Start here: the portrait's head and grin (`v1.0.5`, published on 2026-12-29, not yet seen in game)
 
 The user asked for the face of the hero select portrait: a long head that widens down to a big chin, with its smile and teeth.
 `release/rich/head_shape_before_after.png` shows the portrait, then the last build and this one, close and from 300 inches.

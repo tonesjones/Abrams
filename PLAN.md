@@ -77,6 +77,7 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 | Head outline | One slope from the temples to a wide jaw and big chin, as in the portrait | Built |
 | Grin | Deep curve, both rows of teeth and the fangs show, no tongue | Built |
 | In game | The user has looked at it | Not started |
+| Release `v1.0.5` | The zip is on the GitHub releases page | Done, 2026-12-29 |
 | Arm through the mouth | No arm fur in his mouth in the charge and melee | Open, older than this build |
 
 Not done from the original brief: smile lines.
