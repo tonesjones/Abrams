@@ -1,6 +1,34 @@
 # Checkpoint: Sully Abrams
 
-## Start here: his own smile (2026-12-29, built, not yet seen in game)
+## Start here: the portrait's head and grin (2026-12-29, built, not yet seen in game)
+
+The user asked for the face of the hero select portrait: a long head that widens down to a big chin, with its smile and teeth.
+`release/rich/head_shape_before_after.png` shows the portrait, then the last build and this one, close and from 300 inches.
+
+- VPK SHA256: `976e3a85ce8f4bd6f11981d46b2700708254ffced3971ff8fc4b3653b29fce64`
+- Zip SHA256: `1979455b96668b46e20d23b8a46c51110cff55c5ec9d856a1110903121e6aae7`
+- To undo it: `git checkout 45117ae -- release/rich model_work/rich tools/fur`
+
+The face is now made in three steps from `v1.0.4`'s donor. Each runs once, so to retune anything start again from the first line:
+
+    git checkout 4fca099 -- model_work/rich/donor.vmdl_c
+    python tools/fur/shape.py
+    python tools/fur/smile.py
+    python tools/fur/expression.py
+    python tools/build_skin.py --skin rich
+
+- **`shape.py` (new).** `WIDTH` fills out the temples and widens the jowls by up to 3 inches a side. The lower lip drops 1.6 inches (`OPEN`), and
+  the chin 2 more and 1.1 forward. The lower teeth follow only 40% of the lip's drop, so the row shows. The tongue sinks out of sight.
+  Points move by their share of weight on the head and face bones, so the chest behind the chin stays put.
+- **`smile.py`.** The lower lids turn 13 degrees, not 27. The old turn cut a flat line across the irises and left bare patches under the eyes.
+- **`expression.py`.** The higher corner is now his right, as in the portrait, and rises 1.45 inches. His left brow lifts half an inch.
+- **Known fault, older than this build:** in the heavy melee and the charge his left arm passes through his head, and its fur shows in his
+  mouth. The deeper mouth shows more of it. It comes out past his teeth, so the dark wall behind them cannot hide it.
+- `preview.py check` passes. Hitboxes, the skeleton, textures, abilities and sounds did not change. The mesh bounds were not recomputed.
+
+To check in game: the face up close, talking and blinking, the chin when he looks down, and the mouth in the charge.
+
+## His own smile (2026-12-29, replaced by the build above)
 
 `release/rich/Sully_Abrams_Rich.zip` is the Duchenne smile build below, made more like him. `release/rich/expression_stages.png`
 shows the four stages side by side, up close and from 300 inches: the smile build, brows lowered, then the asymmetry, then the lid polish.
