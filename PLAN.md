@@ -60,6 +60,18 @@ The user wants `v1.0.3`'s abilities and sounds, with only better fur.
 | In game | The user has looked at it, blinking included | Not started |
 | Portraits | Hero select, top bar and summary card show the new smile | Open: the user has not asked |
 
+# Plan: his own smile
+
+| Item | Done when | Status |
+|---|---|---|
+| Expression sheet | The stages render side by side, close and from 300 inches | Done: `release/rich/expression_stages.png` |
+| Brows agree with the smile | Inner brows lower than outer, no worried peak | Built |
+| Asymmetry | Left corner higher, dimple, tighter left squint | Built |
+| Polish | Lid band narrower with no new bare patches | Built. Mouth-line fur not changed: it needs more strands |
+| In game | The user has looked at it, blinking included | Not started |
+
+Not done from the original brief: smile lines, lip contrast, and exaggerating the muzzle, underbite and brow shelf.
+
 Ideas for later, if the user wants them: finer fur below the waist, the chin and under the tail; the toes and soles; the eyeball that shows under his lids
 on the hero screens.
 
