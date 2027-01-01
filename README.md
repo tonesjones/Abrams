@@ -49,6 +49,7 @@ camera anchors to the layout Deadlock has used since October 2026.
 | `tools/fur/budget.py` | Used by `enrich.py`: finds which fur is ever seen, and spends the triangles there |
 | `tools/fur/review.py` | Draws every pose and angle on one sheet, and scores bare skin, stretching, clipping and triangles |
 | `tools/scenes.py` | Moves the camera of the loading and MVP screens, and shows the flat hero portrait on the match summary tile |
+| `tools/check_camera.py` | Checks that a build differs from an older one only in the loading and MVP screens' camera |
 | `tools/portraits.py` | Repairs the portraits' cut-outs, matches their eyes to the model, and makes the small icons |
 | `tools/fur/clips.py` | Reads any of Abrams' animations from his compiled model |
 | `tools/fur/preview.py` | Checks the finished package and draws previews of it |

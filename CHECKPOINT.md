@@ -50,6 +50,7 @@ pushes the loading screen's pistol down and left: at 80 inches it would run off 
 - Only `maps/ui/hero_prefabs/abrams/entities/default_ents.vents_c` differs from `v1.0.5` inside the VPK; the summary tile's scene,
   the model, abilities and sounds are the same bytes. `python tools/build_skin.py --skin rich` at `17fffe6` rebuilt the `v1.0.5` VPK
   byte for byte before the change. `preview.py check` passes.
+- `python tools/check_camera.py 17fffe6` proves it: it stops if any other file, entity or key changed, or the camera's yaw or roll.
 - The projection and preview scripts are not in the repo. They pose ui_pose with `clips.py`, place the model at the scene's `hero_root`
   (origin 0, 0, 2.969, yaw 234.872) and draw with `preview.py`'s renderer.
 
