@@ -1,6 +1,6 @@
 # Checkpoint: Sully Abrams
 
-## Start here: MVP framing (2027-01-01, built, not yet seen in game)
+## Start here: MVP framing (2027-01-01, loading screen seen in game, MVP screen not yet)
 
 `release/rich/Sully_Abrams_Rich.zip` is `v1.0.5` with one change: the camera of `maps/ui/hero_prefabs/abrams`, which the MVP
 screen and the loading screen share. The user's MVP screenshot (2000x1128) had the horn tips 18.6% below the top, an empty band
@@ -53,6 +53,12 @@ pushes the loading screen's pistol down and left: at 80 inches it would run off 
 - `python tools/check_camera.py 17fffe6` proves it: it stops if any other file, entity or key changed, or the camera's yaw or roll.
 - The projection and preview scripts are not in the repo. They pose ui_pose with `clips.py`, place the model at the scene's `hero_root`
   (origin 0, 0, 2.969, yaw 234.872) and draw with `preview.py`'s renderer.
+
+**Seen in game, loading screen (user's screenshot, 2000x1135).** Both horns are in frame: the right horn's tip touches the top edge and
+its glow reaches it, and the left horn's tip sits about 5% down. So the prediction of horns 9.4% past the top was wrong, and the loading
+correction above does not hold for this camera. The pistol starts at about 33% across, right of the name and the ability icons. The glow
+round its muzzle touches the fourth icon, but the pistol does not cover it. The pistol spans about 44% to 86% down, not the predicted
+47% to 97%. His head is centred about 72% across. The book shows at the right edge, partly behind his shoulder.
 
 To check in game: MVP screen and loading screen. On the MVP screen, the horn tips near the top and his shoulders and arms larger next
 to the head. On the loading screen, whether the horns are cut off, and whether the pistol still clears the hero name.

@@ -92,4 +92,5 @@ Closed: the trigger does not show through his finger from the player's view (che
 | Item | Done when | Status |
 |---|---|---|
 | MVP framing | On the MVP screen the horn tips sit 3 to 5% below the top, the head is as large as before, and the shoulders and arms read larger next to it | Built |
-| Loading screen | The pistol clears the hero name and the horns stay in frame | Open: the horns will very likely be cut off; see `CHECKPOINT.md` |
+| Loading screen | The pistol clears the hero name and the horns stay in frame | Seen in game on 2027-01-01: both hold, the right horn just touches the top |
+| MVP screen in game | The user has looked at it | Not started |
