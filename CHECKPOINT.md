@@ -1,6 +1,62 @@
 # Checkpoint: Sully Abrams
 
-## Start here: the portrait's head and grin (`v1.0.5`, published on 2026-12-29, not yet seen in game)
+## Start here: MVP framing (2027-01-01, built, not yet seen in game)
+
+`release/rich/Sully_Abrams_Rich.zip` is `v1.0.5` with one change: the camera of `maps/ui/hero_prefabs/abrams`, which the MVP
+screen and the loading screen share. The user's MVP screenshot (2000x1128) had the horn tips 18.6% below the top, an empty band
+above them, and arms and body that looked small next to the head. `release/rich/framing_mvp.png` shows both screens through the
+old camera (left) and the new one (right).
+
+- VPK SHA256: `32aa405f2d7942feb4715757152cf9503c6b88dd8170e0a064739d607f7254e1`
+- Zip SHA256: `24a45ba846a192def7ac3079083959c90cb7369048de7a798c2b01d3eb8a074e`
+- To undo it: `git checkout 17fffe6 -- tools/scenes.py release/rich/Sully_Abrams_Rich.zip`, or install the zip from release `v1.0.5`
+
+| Camera | Origin | Pitch | Yaw, roll |
+|---|---|---|---|
+| Stock | 62.179 -208.217 30.424 | -14.39 | unchanged |
+| `v1.0.2` to `v1.0.5` | 65.631 -239.484 37.52 | -12.64 | unchanged |
+| This build | 59.324 -225.068 65.0 | -4.58 | unchanged |
+
+**The camera looks up at him.** In Source a negative pitch tilts up, and the old camera sat at 37.5 inches, about hip height, 12.6 degrees
+up. In the projection, lowering the camera 10 inches makes his shoulders smaller next to his head (0.49 of its height instead of 0.52),
+and raising it 20 inches makes them larger (0.61). So "lower the camera" would have made the arms smaller. This build raises it 27.5 inches, tilts it up 4.6 degrees
+instead of 12.6, and moves it 21 inches closer to his head (214 instead of 235). Raising it further makes the arms larger still, but
+pushes the loading screen's pistol down and left: at 80 inches it would run off the bottom.
+
+**Numbers**, from ui_pose and the `v1.0.5` mesh, 16 degree vertical field of view:
+
+| | Before | After |
+|---|---|---|
+| MVP: horn tips below the top | 18.6% | 5.0% |
+| MVP: head height on screen | 48% | 48% |
+| MVP: head, across | 58.9% | 61.6% |
+| MVP: neck, down | 53% | 41% |
+| Shoulder width / head height | 0.52 | 0.62 |
+| Gun arm length / head height | 0.42 | 0.51 |
+| Book arm length / head height | 0.69 | 0.73 |
+| Loading: horn tips below the top | 6.0% | **-9.4% (cut off)** |
+| Loading: pistol's left edge (name ends at 31%) | 32.2% | 32.5% |
+| Loading: pistol, top to bottom | 46% to 93% | 47% to 97% |
+
+- **MVP mapping.** With the 16 degree calculation the old camera puts the horn tips 9.7% below the top, not the 18.6% of the
+  screenshot. The previews add a plain 8.9% downward shift, fitted to that one point. If the screen also scales him, the 5% target
+  may land a few percent off.
+- **Loading mapping.** The correction in the section "Summary card fix and loading screen reframing" is 1.14 times larger measured from the
+  top-left corner, then 4% left and 5% up. That reading reproduces its numbers for the old camera (pistol at 32%, horns at 6%).
+- **Known conflict: the loading screen will very likely cut off his horns.** Both screens use one camera, so raising the MVP horns
+  by 13.6% of the screen raises the loading horns by about 15.5%. Keeping them in frame on the loading screen means leaving the
+  MVP horns at about 15%. A camera with the same height and proportions that does that: origin `59.023, -224.398, 65.0`, pitch
+  `-6.21` (MVP horns at 15%, loading horns at 2%, loading pistol 58% to 109% down).
+- Only `maps/ui/hero_prefabs/abrams/entities/default_ents.vents_c` differs from `v1.0.5` inside the VPK; the summary tile's scene,
+  the model, abilities and sounds are the same bytes. `python tools/build_skin.py --skin rich` at `17fffe6` rebuilt the `v1.0.5` VPK
+  byte for byte before the change. `preview.py check` passes.
+- The projection and preview scripts are not in the repo. They pose ui_pose with `clips.py`, place the model at the scene's `hero_root`
+  (origin 0, 0, 2.969, yaw 234.872) and draw with `preview.py`'s renderer.
+
+To check in game: MVP screen and loading screen. On the MVP screen, the horn tips near the top and his shoulders and arms larger next
+to the head. On the loading screen, whether the horns are cut off, and whether the pistol still clears the hero name.
+
+## The portrait's head and grin (`v1.0.5`, published on 2026-12-29, not yet seen in game)
 
 The user asked for the face of the hero select portrait: a long head that widens down to a big chin, with its smile and teeth.
 `release/rich/head_shape_before_after.png` shows the portrait, then the last build and this one, close and from 300 inches.

@@ -86,3 +86,10 @@ Ideas for later, if the user wants them: finer fur below the waist, the chin and
 on the hero screens.
 
 Closed: the trigger does not show through his finger from the player's view (checked by the user on 2026-12-27).
+
+# Plan: MVP framing
+
+| Item | Done when | Status |
+|---|---|---|
+| MVP framing | On the MVP screen the horn tips sit 3 to 5% below the top, the head is as large as before, and the shoulders and arms read larger next to it | Built |
+| Loading screen | The pistol clears the hero name and the horns stay in frame | Open: the horns will very likely be cut off; see `CHECKPOINT.md` |
