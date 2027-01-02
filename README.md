@@ -1,4 +1,4 @@
-# Sully Abrams (Deadlock skin)
+# Sulley Abrams (Deadlock skin)
 
 ![Sully Abrams standing in Deadlock with his glowing pistol raised and his book in the other hand](release/fur/in_game.png)
 
